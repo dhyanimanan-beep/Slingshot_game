@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Slingshot Fling</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap');
+
+  :root{
+    --wood-dark:#5C3820;
+    --wood:#7A4B2E;
+    --wood-light:#A9764C;
+    --cream:#FFF3DE;
+    --cream-edge:#E8CFA0;
+    --ink:#4A2E1A;
+    --ink-soft:#7A5A3E;
+    --gold:#FFB238;
+    --gold-deep:#B24B12;
+    --coral:#FF6B4A;
+    --coral-deep:#C43B22;
+    --mint:#2FBF8F;
+    --mint-deep:#1C8563;
+    --sky-a:#FF8B5E;
+    --sky-b:#FFC98B;
+    --sky-c:#FFEBBE;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    overflow:hidden; position:fixed; inset:0;
+    font-family:'Baloo 2','Chalkboard SE','Comic Sans MS',system-ui,sans-serif;
+    background:#000;
+    -webkit-user-select:none; user-select:none;
+  }
+  #app{position:absolute; inset:0; overflow:hidden;}
+  canvas{position:absolute; inset:0; display:block; touch-action:none; cursor:grab;}
+  canvas.dragging{cursor:grabbing;}
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:absolute; top:14px; left:14px; right:14px;
+    display:flex; align-items:flex-start; justify-content:space-between;
+    gap:10px; pointer-events:none; z-index:20;
+  }
+  .chip{
+    pointer-events:auto;
+    background:linear-gradient(180deg,var(--cream),#FFE6BF);
+    border:3px solid var(--wood-dark);
+    border-radius:16px;
+    padding:8px 14px;
+    box-shadow:0 4px 0 var(--wood-dark), 0 6px 10px rgba(0,0,0,.25);
+    color:var(--ink);
+    font-weight:800;
+    font-size:16px;
+    display:flex; align-items:center; gap:7px;
+    white-space:nowrap;
+  }
+  .chip .icon{font-size:19px;}
+  #leftChips{display:flex; flex-direction:column; gap:8px;}
+  #bestVal{color:var(--ink-soft); font-size:14px;}
+
+  .btn{
+    pointer-events:auto;
+    font-family:inherit;
+    border:3px solid var(--wood-dark);
+    border-radius:16px;
+    font-weight:800;
+    font-size:16px;
+    padding:10px 16px;
+    cursor:pointer;
+    color:#fff;
+    background:linear-gradient(180deg,var(--gold),var(--gold-deep));
+    box-shadow:0 5px 0 #8a3608, 0 7px 12px rgba(0,0,0,.3);
+    transform:translateY(0);
+    transition:transform .08s, box-shadow .08s, filter .12s;
+  }
+  .btn:active{ transform:translateY(4px); box-shadow:0 1px 0 #8a3608, 0 2px 6px rgba(0,0,0,.25); }
+  .btn:hover{ filter:brightness(1.05); }
+  .btn.secondary{ background:linear-gradient(180deg,#7FD4C1,var(--mint-deep)); box-shadow:0 5px 0 #0e5f47, 0 7px 12px rgba(0,0,0,.3); }
+  .btn.secondary:active{ box-shadow:0 1px 0 #0e5f47, 0 2px 6px rgba(0,0,0,.25); }
+  .btn.danger{ background:linear-gradient(180deg,#FF8B7A,var(--coral-deep)); box-shadow:0 5px 0 #7a2011, 0 7px 12px rgba(0,0,0,.3); }
+  .btn.danger:active{ box-shadow:0 1px 0 #7a2011, 0 2px 6px rgba(0,0,0,.25); }
+  .btn.small{ padding:7px 12px; font-size:14px; border-radius:12px; box-shadow:0 4px 0 #8a3608, 0 5px 8px rgba(0,0,0,.25); }
+  .btn:disabled{ filter:grayscale(.5) brightness(.85); cursor:not-allowed; }
+  .btn#muteBtn{ background:linear-gradient(180deg,#e9d4b0,#c9a876); box-shadow:0 5px 0 #7a5a2e,0 7px 12px rgba(0,0,0,.3); padding:10px 13px; }
+
+  #rightChips{display:flex; flex-direction:column; align-items:flex-end; gap:8px;}
+
+  /* ---------- achievements ---------- */
+  #achievementPopup{
+    position:absolute; top:122px; left:50%; transform:translateX(-50%) translateY(-18px) scale(.96);
+    z-index:60; min-width:min(360px,86vw); max-width:86vw; padding:12px 16px;
+    background:linear-gradient(180deg,#FFF5D8,#FFE3A8); border:3px solid var(--wood-dark);
+    border-radius:18px; box-shadow:0 8px 0 rgba(92,56,32,.22),0 12px 26px rgba(0,0,0,.28);
+    color:var(--ink); text-align:center; opacity:0; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease;
+  }
+  #achievementPopup.show{opacity:1; transform:translateX(-50%) translateY(0) scale(1);}
+  #achievementPopup .apTitle{font-size:13px; font-weight:900; color:var(--mint-deep); letter-spacing:.7px;}
+  #achievementPopup .apName{font-size:22px; font-weight:900; color:var(--coral-deep); margin-top:1px;}
+  #achievementPopup .apDesc{font-size:12px; font-weight:700; color:var(--ink-soft);}
+
+  #achievementOverlay .panel{max-width:560px;}
+  #achievementHeader{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;}
+  #achievementCount{font-weight:900; color:var(--mint-deep);}
+  #achievementList{display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left;}
+  .achievementCard{display:flex; gap:10px; align-items:flex-start; padding:12px; border:3px solid var(--cream-edge); border-radius:15px; background:#fff8ea;}
+  .achievementCard.locked{filter:saturate(.45); opacity:.62;}
+  .achievementIcon{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;
+    border-radius:12px;background:var(--cream);border:2px solid var(--wood-dark);font-size:23px;}
+  .achievementBody{min-width:0;}
+  .achievementName{font-size:15px;font-weight:900;color:var(--ink);}
+  .achievementDesc{font-size:12px;font-weight:700;color:var(--ink-soft);line-height:1.2;margin-top:2px;}
+  .achievementStatus{font-size:11px;font-weight:900;margin-top:6px;color:var(--gold-deep);}
+  .achievementCard.unlocked .achievementStatus{color:var(--mint-deep);}
+  @media (max-width:620px){#achievementList{grid-template-columns:1fr;} #achievementPopup{top:114px;}}
+
+  /* ---------- aim readout ---------- */
+  #aimInfo{
+    position:absolute; left:50%; top:16px; transform:translateX(-50%);
+    display:flex; gap:10px; z-index:15; pointer-events:none;
+    opacity:0; transition:opacity .15s;
+  }
+  #aimInfo.show{opacity:1;}
+  .aimPill{
+    background:rgba(74,46,26,.88); color:#FFE9C4; font-weight:800;
+    border-radius:999px; padding:6px 16px; font-size:15px;
+    border:2px solid #2c1a0f;
+  }
+
+  #aimHint{
+    position:absolute; left:50%; bottom:9%; transform:translateX(-50%);
+    color:#fff; font-weight:700; font-size:16px; text-align:center;
+    text-shadow:0 2px 4px rgba(0,0,0,.45);
+    pointer-events:none; z-index:10;
+    animation:bob 1.8s ease-in-out infinite;
+  }
+  @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0);}50%{transform:translateX(-50%) translateY(-6px);}}
+  #aimHint.hidden{display:none;}
+
+  #distanceLive{
+    position:absolute; left:50%; top:70px; transform:translateX(-50%);
+    color:#fff; font-weight:800; font-size:34px;
+    text-shadow:0 3px 6px rgba(0,0,0,.35);
+    z-index:15; pointer-events:none;
+  }
+  #distanceLive.hidden{display:none;}
+
+  /* ---------- panels ---------- */
+  .overlay{
+    position:absolute; inset:0; z-index:30;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(30,18,10,.45);
+  }
+  .overlay.hidden{display:none;}
+  .panel{
+    background:linear-gradient(180deg,var(--cream),#FBE3B8);
+    border:5px solid var(--wood-dark);
+    border-radius:26px;
+    padding:26px 28px 22px;
+    width:min(420px,88vw);
+    max-height:82vh; overflow-y:auto;
+    box-shadow:0 14px 0 rgba(0,0,0,.15), 0 20px 40px rgba(0,0,0,.35);
+    color:var(--ink);
+    text-align:center;
+  }
+  .panel h2{
+    margin:0 0 6px; font-size:28px; letter-spacing:.5px;
+    color:var(--coral-deep); text-shadow:0 2px 0 rgba(255,255,255,.5);
+  }
+  .panel p{margin:4px 0; font-size:17px; font-weight:700;}
+  .panel .big{font-size:30px; color:var(--gold-deep);}
+  .panelBtns{display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap;}
+  #recordBanner{
+    display:none; color:var(--mint-deep); font-weight:800; font-size:16px; margin-top:2px;
+  }
+  #recordBanner.show{display:block;}
+
+  /* shop */
+  #shopMoney{justify-content:center; margin:0 auto 14px; width:fit-content;}
+  #upgradeList{display:flex; flex-direction:column; gap:10px;}
+  #gnomeShopList{display:flex; flex-direction:column; gap:10px; margin-top:14px;}
+  .gnomeShopTitle{margin:16px 0 2px; font-size:22px; color:var(--coral-deep);}
+  .gnomeCard{background:#fff8ea; border:3px solid var(--cream-edge); border-radius:16px; padding:10px 12px; display:flex; align-items:center; gap:10px; text-align:left;}
+  .gnomeCard.active{border-color:var(--mint-deep); box-shadow:0 0 0 2px rgba(28,133,99,.15);}
+  .gnomePreview{width:50px; height:50px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:14px; background:#f4e5c8; border:2px solid var(--wood-dark); font-size:30px;}
+  .gnomeBody{flex:1; min-width:0;}
+  .gnomeName{font-weight:800; font-size:16px;}
+  .gnomeDesc{font-size:12px; color:var(--ink-soft); font-weight:600; margin:1px 0 4px;}
+  .gnomeStats{display:flex; gap:5px; flex-wrap:wrap;}
+  .gstat{font-size:11px; font-weight:800; color:var(--ink); background:#f5e7ca; border-radius:999px; padding:3px 7px;}
+  .gnomeBuy{flex:none; display:flex; flex-direction:column; align-items:center; gap:4px;}
+  .gnomeCost{font-size:12px; font-weight:800; color:var(--gold-deep);}
+  .ucard{
+    background:#fff8ea; border:3px solid var(--cream-edge);
+    border-radius:16px; padding:10px 12px;
+    display:flex; align-items:center; gap:10px; text-align:left;
+  }
+  .ucard .uicon{
+    font-size:26px; width:42px; height:42px; flex:none;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--cream); border:2px solid var(--wood-dark); border-radius:12px;
+  }
+  .ucard .ubody{flex:1; min-width:0;}
+  .ucard .uname{font-weight:800; font-size:15px;}
+  .ucard .udesc{font-size:12px; color:var(--ink-soft); font-weight:600; margin:1px 0 4px;}
+  .ulevels{display:flex; gap:3px; margin-bottom:2px;}
+  .udot{width:8px; height:8px; border-radius:50%; background:#e4d3ae;}
+  .udot.on{background:var(--mint-deep);}
+  .ubuy{flex:none; display:flex; flex-direction:column; align-items:center; gap:4px;}
+  .ucost{font-size:12px; font-weight:800; color:var(--gold-deep);}
+
+  #confirmRow{display:none; gap:8px; justify-content:center; margin-top:10px;}
+  #confirmRow.show{display:flex;}
+
+  /* ---------- emergency boost ---------- */
+  #boostControl{
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    z-index:18; display:flex; align-items:center; gap:9px;
+    padding:8px 10px; border-radius:16px;
+    background:rgba(74,46,26,.78); border:3px solid var(--wood-dark);
+    box-shadow:0 5px 12px rgba(0,0,0,.28);
+    pointer-events:none;
+  }
+  #fuelBox{width:150px;}
+  #fuelLabel{color:#fff3de; font-weight:800; font-size:12px; margin-bottom:4px; text-align:left;}
+  #fuelTrack{height:12px; background:rgba(255,255,255,.18); border:2px solid rgba(255,255,255,.55); border-radius:999px; overflow:hidden;}
+  #fuelFill{height:100%; width:100%; background:linear-gradient(90deg,#2FBF8F,#FFD23F); border-radius:999px; transform-origin:left center;}
+  #boostBtn{pointer-events:auto; min-width:108px; padding:8px 11px; font-size:14px;
+    background:linear-gradient(180deg,#FF8B7A,#C43B22);
+    box-shadow:0 4px 0 #7a2011,0 5px 8px rgba(0,0,0,.25);
+  }
+  #boostBtn:disabled{opacity:.55; filter:grayscale(.3);}
+  @media (max-width:480px){
+    #boostControl{bottom:12px; padding:6px 8px;}
+    #fuelBox{width:120px;}
+    #boostBtn{min-width:94px; font-size:13px;}
+  }
+
+  #loadingScreen{
+    position:absolute; inset:0; z-index:50;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px;
+    background:linear-gradient(180deg,var(--sky-a),var(--sky-c));
+    color:var(--ink); font-weight:800; font-size:20px;
+  }
+  #loadingScreen .spin{
+    width:38px; height:38px; border-radius:50%;
+    border:6px solid rgba(74,46,26,.25); border-top-color:var(--ink);
+    animation:spin 0.9s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loadingScreen.hidden{display:none;}
+
+  @media (max-width:480px){
+    .chip{font-size:14px; padding:7px 11px;}
+    .btn{font-size:14px; padding:9px 13px;}
+    #distanceLive{font-size:26px;}
+    .panel{padding:20px 18px 18px;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    #aimHint{animation:none;}
+  }
+
+<style>
+#spaceBanner{
+  position:absolute; top:72px; left:50%; transform:translateX(-50%);
+  z-index:8; padding:7px 14px; border-radius:999px;
+  background:rgba(22,25,55,.78); color:#fff; font-weight:900;
+  font-size:13px; letter-spacing:.5px; display:none; pointer-events:none;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);
+}
+</style>
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div id="spaceBanner">🚀 OUTER SPACE — ROCKET BOOST ZONE</div>
+
+  <div id="hud">
+    <div id="leftChips">
+      <div class="chip"><span class="icon">💰</span><span id="moneyVal">0</span></div>
+      <div class="chip"><span class="icon">🏆</span><span id="bestVal">Best 0m</span></div>
+      <div class="chip"><span class="icon">📏</span><span id="altitudeVal">Altitude 0m</span></div>
+    </div>
+    <div id="rightChips">
+      <button class="btn" id="shopBtn">🛒 Shop</button>
+      <button class="btn secondary small" id="achievementBtn">🏆 Achievements</button>
+      <button class="btn small" id="muteBtn">🔊</button>
+    </div>
+  </div>
+
+  <div id="aimInfo">
+    <div class="aimPill">📐 <span id="angleVal">0</span>°</div>
+    <div class="aimPill">⚡ <span id="powerVal">0</span>%</div>
+  </div>
+
+  <div id="distanceLive" class="hidden">0m</div>
+  <div id="aimHint">Grab the gnome, pull back &amp; let go!</div>
+
+  <!-- Result panel -->
+  <div id="resultOverlay" class="overlay hidden">
+    <div class="panel">
+      <h2>Landed!</h2>
+      <p>Distance flown</p>
+      <p class="big"><span id="resultDistance">0</span>m</p>
+      <p>You earned <span id="resultMoney" style="color:var(--mint-deep)">$0</span></p>
+      <div id="recordBanner">🎉 NEW RECORD! 🎉</div>
+      <div class="panelBtns">
+        <button class="btn" id="againBtn">🚀 Launch Again</button>
+        <button class="btn secondary" id="toShopBtn">🛒 Shop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements panel -->
+  <div id="achievementOverlay" class="overlay hidden">
+    <div class="panel">
+      <div id="achievementHeader">
+        <h2 style="margin:0;">🏆 Achievements</h2>
+        <div id="achievementCount">0 / 0</div>
+      </div>
+      <div id="achievementList"></div>
+      <div class="panelBtns">
+        <button class="btn" id="closeAchievementsBtn">Back to Field</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="achievementPopup">
+    <div class="apTitle">🏆 ACHIEVEMENT UNLOCKED</div>
+    <div class="apName" id="achievementPopupName">Achievement</div>
+    <div class="apDesc" id="achievementPopupDesc">Nice!</div>
+  </div>
+
+  <!-- Shop panel -->
+  <div id="shopOverlay" class="overlay hidden">
+    <div class="panel">
+      <h2>Upgrade Shop</h2>
+      <div class="chip" id="shopMoney" style="display:inline-flex;">💰 <span id="shopMoneyVal">0</span></div>
+      <div id="upgradeList"></div>
+      <div class="gnomeShopTitle">🧙 Gnome Shop</div>
+      <p style="font-size:13px; color:var(--ink-soft); margin:0 0 6px;">Rare gnomes with permanent flight traits. Buy once, switch freely.</p>
+      <div id="gnomeShopList"></div>
+      <div class="panelBtns" style="margin-top:10px;">
+        <button class="btn secondary small" id="freeUpgradesBtn">🧪 Free Upgrades: OFF</button>
+        <button class="btn secondary small" id="freeGnomesBtn">🧪 Free Gnomes: OFF</button>
+        <button class="btn secondary small" id="buyAllUpgradesBtn" style="display:none;">✅ Buy All Upgrades</button>
+        <button class="btn secondary small" id="buyAllGnomesBtn" style="display:none;">✅ Buy All Gnomes</button>
+      </div>
+      <div id="confirmRow">
+        <span style="font-weight:800; align-self:center;">Reset all progress?</span>
+        <button class="btn danger small" id="confirmResetBtn">Yes, reset</button>
+        <button class="btn small" id="cancelResetBtn">Cancel</button>
+      </div>
+      <div class="panelBtns">
+        <button class="btn" id="closeShopBtn">Back to Field</button>
+        <button class="btn danger small" id="resetBtn">Reset Progress</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="boostControl">
+    <div id="fuelBox">
+      <div id="fuelLabel">⛽ EMERGENCY FUEL <span id="fuelText">100%</span></div>
+      <div id="fuelTrack"><div id="fuelFill"></div></div>
+    </div>
+    <button class="btn danger" id="boostBtn" disabled>🚀 BOOST</button>
+  </div>
+
+  <div id="loadingScreen"><div class="spin"></div><div>Setting up your slingshot…</div></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== CANVAS / SIZE ===================== */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W=0,H=0,DPR=1,GROUND_Y=0;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W*DPR);
+  canvas.height = Math.round(H*DPR);
+  canvas.style.width = W+'px';
+  canvas.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  GROUND_Y = H*0.74;
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ===================== CONSTANTS ===================== */
+const METER = 9;              // px per "meter"
+const ANCHOR = {x:170, y:0};  // y computed relative to ground each frame
+const MAX_PULL = 130;
+const MAX_LEVEL = 9;          // upgrade levels 0..9 (10 tiers)
+
+const UPGRADES = {
+  power: { name:'Sling Power', desc:'Launch with more raw force', icon:'💪', baseCost:40,
+            effect: lvl => 1250 + lvl*95 },
+  bounce:{ name:'Bounce Boost', desc:'Mushrooms & rides fling you harder', icon:'🍄', baseCost:50,
+            effect: lvl => 1 + lvl*0.16 },
+  aero:  { name:'Aero Gnome', desc:'A lighter gnome hangs in the air longer', icon:'🪶', baseCost:55,
+            effect: lvl => 1480 - lvl*75 },
+  luck:  { name:'Lucky Charm', desc:'Earn more cash per meter & richer coins', icon:'🍀', baseCost:32,
+            effect: lvl => 1 + lvl*0.22 },
+  ferris:{ name:'Ferris Boost', desc:'Ferris wheels launch you with more power', icon:'🎡', baseCost:90,
+            effect: lvl => 1 + lvl*0.035 },
+  fuel:  { name:'Fuel Tank', desc:'Carry more emergency boost fuel', icon:'⛽', baseCost:75,
+            effect: lvl => 100 + lvl*15 },
+  engine:{ name:'Emergency Engine', desc:'Make the emergency boost push harder', icon:'🚀', baseCost:105,
+            effect: lvl => 1 + lvl*0.08 },
+};
+function upgradeCost(key, lvl){ return Math.round(UPGRADES[key].baseCost * Math.pow(1.72, lvl)); }
+
+const GNOMES = {
+  classic:{ name:'Classic Gnome', icon:'🧙', price:0, desc:'Balanced and reliable.', colors:{body:'#3f7fd1',hat:'#E0483E'}, stats:{launch:1,drag:1,bounce:1,gravity:1,boost:1} },
+  feather:{ name:'Feather Gnome', icon:'🪶', price:37500, desc:'Air specialist with lighter gravity and better efficiency.', colors:{body:'#64b5f6',hat:'#7c4dff'}, stats:{launch:1.05,drag:0.9997,bounce:1.04,gravity:0.82,boost:1.10} },
+  bruiser:{ name:'Bruiser Gnome', icon:'💪', price:112500, desc:'Heavy hitter built for enormous rebounds.', colors:{body:'#5c6bc0',hat:'#ef6c00'}, stats:{launch:1.08,drag:0.999,bounce:1.50,gravity:1.02,boost:1.02} },
+  comet:{ name:'Comet Gnome', icon:'☄️', price:300000, desc:'High-speed all-rounder for huge distances.', colors:{body:'#26a69a',hat:'#ff7043'}, stats:{launch:1.18,drag:0.9995,bounce:1.18,gravity:0.92,boost:1.20} },
+  void:{ name:'Void Gnome', icon:'🌑', price:750000, desc:'Endgame specialist with extreme air control.', colors:{body:'#37474f',hat:'#263238'}, stats:{launch:1.14,drag:0.9997,bounce:1.35,gravity:0.78,boost:1.28} }
+};
+
+const ACHIEVEMENTS = {
+  launchI:{icon:'🚀',name:'Launch I',desc:'Complete 1 flight.',check:()=>save.stats.launches>=1},
+  launchII:{icon:'🚀',name:'Launch II',desc:'Complete 5 flights.',check:()=>save.stats.launches>=5},
+  launchIII:{icon:'🚀',name:'Launch III',desc:'Complete 10 flights.',check:()=>save.stats.launches>=10},
+  launchIV:{icon:'🚀',name:'Launch IV',desc:'Complete 25 flights.',check:()=>save.stats.launches>=25},
+  launchV:{icon:'🚀',name:'Launch V',desc:'Complete 50 flights.',check:()=>save.stats.launches>=50},
+  launchVI:{icon:'🏁',name:'Launch VI',desc:'Complete 100 flights.',check:()=>save.stats.launches>=100},
+
+  distanceI:{icon:'📏',name:'Distance I',desc:'Fly at least 100m in one run.',check:()=>save.stats.bestDistance>=100},
+  distanceII:{icon:'📏',name:'Distance II',desc:'Fly at least 200m in one run.',check:()=>save.stats.bestDistance>=200},
+  distanceIII:{icon:'📏',name:'Distance III',desc:'Fly at least 300m in one run.',check:()=>save.stats.bestDistance>=300},
+  distanceIV:{icon:'📏',name:'Distance IV',desc:'Fly at least 400m in one run.',check:()=>save.stats.bestDistance>=400},
+  distanceV:{icon:'🔥',name:'Distance V',desc:'Fly at least 500m in one run.',check:()=>save.stats.bestDistance>=500},
+  distanceVI:{icon:'🔥',name:'Distance VI',desc:'Fly at least 600m in one run.',check:()=>save.stats.bestDistance>=600},
+  distanceVII:{icon:'🔥',name:'Distance VII',desc:'Fly at least 700m in one run.',check:()=>save.stats.bestDistance>=700},
+  distanceVIII:{icon:'🏆',name:'Distance VIII',desc:'Fly at least 800m in one run.',check:()=>save.stats.bestDistance>=800},
+  distanceIX:{icon:'🏆',name:'Distance IX',desc:'Fly at least 2,000m in one run.',check:()=>save.stats.bestDistance>=2000},
+  distanceX:{icon:'🏆',name:'Distance X',desc:'Fly at least 5,000m in one run.',check:()=>save.stats.bestDistance>=5000},
+  distanceXI:{icon:'💎',name:'Distance XI',desc:'Fly at least 10,000m in one run.',check:()=>save.stats.bestDistance>=10000},
+  distanceXII:{icon:'💎',name:'Distance XII',desc:'Fly at least 25,000m in one run.',check:()=>save.stats.bestDistance>=25000},
+  distanceXIII:{icon:'💎',name:'Distance XIII',desc:'Fly at least 50,000m in one run.',check:()=>save.stats.bestDistance>=50000},
+  distanceXIV:{icon:'🌟',name:'Distance XIV',desc:'Fly at least 75,000m in one run.',check:()=>save.stats.bestDistance>=75000},
+  distanceXV:{icon:'👑',name:'Distance XV',desc:'Fly at least 100,000m in one run.',check:()=>save.stats.bestDistance>=100000},
+
+  heightI:{icon:'⬆️',name:'Height I',desc:'Reach 50m altitude.',check:()=>save.stats.bestAltitude>=50},
+  heightII:{icon:'⬆️',name:'Height II',desc:'Reach 100m altitude.',check:()=>save.stats.bestAltitude>=100},
+  heightIII:{icon:'⬆️',name:'Height III',desc:'Reach 150m altitude.',check:()=>save.stats.bestAltitude>=150},
+  heightIV:{icon:'⬆️',name:'Height IV',desc:'Reach 200m altitude.',check:()=>save.stats.bestAltitude>=200},
+  heightV:{icon:'⬆️',name:'Height V',desc:'Reach 300m altitude.',check:()=>save.stats.bestAltitude>=300},
+  heightVI:{icon:'⬆️',name:'Height VI',desc:'Reach 400m altitude.',check:()=>save.stats.bestAltitude>=400},
+  heightVII:{icon:'⬆️',name:'Height VII',desc:'Reach 500m altitude.',check:()=>save.stats.bestAltitude>=500},
+  heightVIII:{icon:'⬆️',name:'Height VIII',desc:'Reach 600m altitude.',check:()=>save.stats.bestAltitude>=600},
+  heightIX:{icon:'⬆️',name:'Height IX',desc:'Reach 700m altitude.',check:()=>save.stats.bestAltitude>=700},
+  heightX:{icon:'⬆️',name:'Height X',desc:'Reach 750m altitude.',check:()=>save.stats.bestAltitude>=750},
+  heightXI:{icon:'🏆',name:'Height XI',desc:'Reach 800m altitude.',check:()=>save.stats.bestAltitude>=800},
+
+  spaceI:{icon:'🌌',name:'Space I',desc:'Reach outer space.',check:()=>save.stats.bestAltitude>=560},
+  spaceII:{icon:'🌌',name:'Space II',desc:'Reach 600m while in the space zone.',check:()=>save.stats.bestAltitude>=600},
+  spaceIII:{icon:'🌌',name:'Space III',desc:'Reach 650m altitude.',check:()=>save.stats.bestAltitude>=650},
+  spaceIV:{icon:'🌌',name:'Space IV',desc:'Reach 700m altitude.',check:()=>save.stats.bestAltitude>=700},
+  spaceV:{icon:'🌌',name:'Space V',desc:'Reach 750m altitude.',check:()=>save.stats.bestAltitude>=750},
+  spaceVI:{icon:'🌠',name:'Space VI',desc:'Reach 800m altitude.',check:()=>save.stats.bestAltitude>=800},
+
+  bounceI:{icon:'🍄',name:'Bounce I',desc:'Bounce 5 times in total.',check:()=>save.stats.totalBounces>=5},
+  bounceII:{icon:'🍄',name:'Bounce II',desc:'Bounce 10 times in total.',check:()=>save.stats.totalBounces>=10},
+  bounceIII:{icon:'🍄',name:'Bounce III',desc:'Bounce 20 times in total.',check:()=>save.stats.totalBounces>=20},
+  bounceIV:{icon:'🍄',name:'Bounce IV',desc:'Bounce 30 times in total.',check:()=>save.stats.totalBounces>=30},
+  bounceV:{icon:'🍄',name:'Bounce V',desc:'Bounce 50 times in total.',check:()=>save.stats.totalBounces>=50},
+  bounceVI:{icon:'🍄',name:'Bounce VI',desc:'Bounce 75 times in total.',check:()=>save.stats.totalBounces>=75},
+  bounceVII:{icon:'🍄',name:'Bounce VII',desc:'Bounce 100 times in total.',check:()=>save.stats.totalBounces>=100},
+  bounceVIII:{icon:'🏆',name:'Bounce VIII',desc:'Bounce 150 times in total.',check:()=>save.stats.totalBounces>=150},
+
+  coinI:{icon:'🪙',name:'Coin I',desc:'Collect 10 coins in total.',check:()=>save.stats.totalCoins>=10},
+  coinII:{icon:'🪙',name:'Coin II',desc:'Collect 25 coins in total.',check:()=>save.stats.totalCoins>=25},
+  coinIII:{icon:'🪙',name:'Coin III',desc:'Collect 50 coins in total.',check:()=>save.stats.totalCoins>=50},
+  coinIV:{icon:'🪙',name:'Coin IV',desc:'Collect 100 coins in total.',check:()=>save.stats.totalCoins>=100},
+  coinV:{icon:'🪙',name:'Coin V',desc:'Collect 250 coins in total.',check:()=>save.stats.totalCoins>=250},
+  coinVI:{icon:'💰',name:'Coin VI',desc:'Collect 500 coins in total.',check:()=>save.stats.totalCoins>=500},
+
+  ferrisI:{icon:'🎡',name:'Ferris I',desc:'Hit 1 Ferris Wheel.',check:()=>save.stats.ferrisHits>=1},
+  ferrisII:{icon:'🎡',name:'Ferris II',desc:'Hit 3 Ferris Wheels.',check:()=>save.stats.ferrisHits>=3},
+  ferrisIII:{icon:'🎡',name:'Ferris III',desc:'Hit 5 Ferris Wheels.',check:()=>save.stats.ferrisHits>=5},
+  ferrisIV:{icon:'🎡',name:'Ferris IV',desc:'Hit 10 Ferris Wheels.',check:()=>save.stats.ferrisHits>=10},
+  ferrisV:{icon:'🎡',name:'Ferris V',desc:'Hit 20 Ferris Wheels.',check:()=>save.stats.ferrisHits>=20},
+  ferrisVI:{icon:'🏆',name:'Ferris VI',desc:'Hit 50 Ferris Wheels.',check:()=>save.stats.ferrisHits>=50},
+
+  mudI:{icon:'🟤',name:'Mud I',desc:'Hit 1 mud pit.',check:()=>save.stats.mudHits>=1},
+  mudII:{icon:'🟤',name:'Mud II',desc:'Hit 3 mud pits.',check:()=>save.stats.mudHits>=3},
+  mudIII:{icon:'🟤',name:'Mud III',desc:'Hit 5 mud pits.',check:()=>save.stats.mudHits>=5},
+  mudIV:{icon:'🟤',name:'Mud IV',desc:'Hit 10 mud pits.',check:()=>save.stats.mudHits>=10},
+  mudV:{icon:'🟤',name:'Mud V',desc:'Hit 20 mud pits.',check:()=>save.stats.mudHits>=20},
+  mudVI:{icon:'🏆',name:'Mud VI',desc:'Hit 50 mud pits.',check:()=>save.stats.mudHits>=50},
+
+  boostI:{icon:'⛽',name:'Boost I',desc:'Activate emergency boost 1 time.',check:()=>save.stats.boostActivations>=1},
+  boostII:{icon:'⛽',name:'Boost II',desc:'Activate emergency boost 5 times.',check:()=>save.stats.boostActivations>=5},
+  boostIII:{icon:'⛽',name:'Boost III',desc:'Activate emergency boost 10 times.',check:()=>save.stats.boostActivations>=10},
+  boostIV:{icon:'⛽',name:'Boost IV',desc:'Activate emergency boost 25 times.',check:()=>save.stats.boostActivations>=25},
+  boostV:{icon:'⛽',name:'Boost V',desc:'Activate emergency boost 50 times.',check:()=>save.stats.boostActivations>=50},
+  boostVI:{icon:'⛽',name:'Boost VI',desc:'Activate emergency boost 100 times.',check:()=>save.stats.boostActivations>=100},
+  boostVII:{icon:'🏆',name:'Boost VII',desc:'Activate emergency boost 200 times.',check:()=>save.stats.boostActivations>=200},
+
+  upgradeI:{icon:'⭐',name:'Upgrade I',desc:'Reach level 1 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=1)},
+  upgradeII:{icon:'⭐',name:'Upgrade II',desc:'Reach level 2 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=2)},
+  upgradeIII:{icon:'⭐',name:'Upgrade III',desc:'Reach level 3 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=3)},
+  upgradeIV:{icon:'⭐',name:'Upgrade IV',desc:'Reach level 4 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=4)},
+  upgradeV:{icon:'⭐',name:'Upgrade V',desc:'Reach level 5 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=5)},
+  upgradeVI:{icon:'⭐',name:'Upgrade VI',desc:'Reach level 6 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=6)},
+  upgradeVII:{icon:'⭐',name:'Upgrade VII',desc:'Reach level 7 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=7)},
+  upgradeVIII:{icon:'⭐',name:'Upgrade VIII',desc:'Reach level 8 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=8)},
+  upgradeIX:{icon:'⭐',name:'Upgrade IX',desc:'Reach level 9 on any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=9)},
+  upgradeX:{icon:'⭐',name:'Upgrade X',desc:'Max out any upgrade.',check:()=>Object.values(save.upgrades).some(v=>v>=MAX_LEVEL)},
+
+  gnomeI:{icon:'🧙',name:'Gnome I',desc:'Own 1 gnome.',check:()=>Object.values(save.ownedGnomes).filter(Boolean).length>=1},
+  gnomeII:{icon:'🧙',name:'Gnome II',desc:'Own 2 gnomes.',check:()=>Object.values(save.ownedGnomes).filter(Boolean).length>=2},
+  gnomeIII:{icon:'🧙',name:'Gnome III',desc:'Own 3 gnomes.',check:()=>Object.values(save.ownedGnomes).filter(Boolean).length>=3},
+  gnomeIV:{icon:'🧙',name:'Gnome IV',desc:'Own 4 gnomes.',check:()=>Object.values(save.ownedGnomes).filter(Boolean).length>=4},
+  gnomeV:{icon:'🏆',name:'Gnome V',desc:'Own every gnome.',check:()=>Object.keys(GNOMES).every(k=>save.ownedGnomes[k])},
+};
+
+const ACHIEVEMENT_ORDER = Object.keys(ACHIEVEMENTS);
+let achievementPopupQueue=[];
+let achievementPopupBusy=false;
+let achievementPopupBatchTimer=null;
+
+function achievementCategory(key){
+  return key.replace(/[IVX]+$/,'');
+}
+function achievementTier(key){
+  const m=key.match(/([IVX]+)$/);
+  if(!m) return 1;
+  const roman=m[1];
+  const values={I:1,V:5,X:10};
+  let total=0, prev=0;
+  for(let i=roman.length-1;i>=0;i--){
+    const v=values[roman[i]]||0;
+    if(v<prev) total-=v; else { total+=v; prev=v; }
+  }
+  return total;
+}
+function makeAchievementState(){
+  return {unlocked:{}};
+}
+
+/* ===================== SAVE / STORAGE ===================== */
+const SAVE_KEY = 'slingshot_fling_save_v1';
+let save = { money:0, best:0, muted:false, selectedGnome:'classic', ownedGnomes:{classic:true}, upgrades:{power:0,bounce:0,aero:0,luck:0,ferris:0,fuel:0,engine:0}, achievements:makeAchievementState(), stats:{launches:0,bestDistance:0,bestAltitude:0,totalBounces:0,totalCoins:0,ferrisHits:0,mudHits:0,boostActivations:0,outerSpace:false} };
+
+async function loadSave(){
+  try{
+    if (window.storage && window.storage.get){
+      const res = await window.storage.get(SAVE_KEY, false);
+      if (res && res.value){
+        const parsed = JSON.parse(res.value);
+        save = Object.assign(save, parsed);
+        save.upgrades = Object.assign({power:0,bounce:0,aero:0,luck:0,ferris:0,fuel:0,engine:0}, parsed.upgrades||{});
+        save.selectedGnome = parsed.selectedGnome || 'classic';
+        save.ownedGnomes = Object.assign({classic:true}, parsed.ownedGnomes||{});
+        if (!save.ownedGnomes.classic) save.ownedGnomes.classic = true;
+        save.achievements = Object.assign(makeAchievementState(), parsed.achievements||{});
+        save.achievements.unlocked = Object.assign({}, (parsed.achievements&&parsed.achievements.unlocked)||{});
+        save.stats = Object.assign({launches:0,bestDistance:0,bestAltitude:0,totalBounces:0,totalCoins:0,ferrisHits:0,mudHits:0,boostActivations:0,outerSpace:false}, parsed.stats||{});
+        if (!GNOMES[save.selectedGnome] || !save.ownedGnomes[save.selectedGnome]) save.selectedGnome = 'classic';
+      }
+    }
+  }catch(e){ /* no save yet, or storage unavailable — start fresh */ }
+  muted = !!save.muted;
+  updateMuteBtn();
+  updateHUD(true);
+  document.getElementById('loadingScreen').classList.add('hidden');
+}
+async function persistSave(){
+  try{
+    if (window.storage && window.storage.set){
+      await window.storage.set(SAVE_KEY, JSON.stringify(save), false);
+    }
+  }catch(e){ /* best effort */ }
+}
+
+/* ===================== AUDIO (tiny synth, no files) ===================== */
+let audioCtx=null, muted=false;
+function ensureAudio(){
+  if (audioCtx || muted) return;
+  try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+}
+function tone(freq,dur,type,vol,glideTo){
+  if (!audioCtx || muted) return;
+  const t0=audioCtx.currentTime;
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.type=type;
+  osc.frequency.setValueAtTime(freq,t0);
+  if (glideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30,glideTo), t0+dur);
+  gain.gain.setValueAtTime(vol,t0);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+dur+0.02);
+}
+function noiseBurst(dur,vol){
+  if (!audioCtx || muted) return;
+  const bufSize = audioCtx.sampleRate*dur;
+  const buf = audioCtx.createBuffer(1,bufSize,audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufSize);
+  const src = audioCtx.createBufferSource(); src.buffer=buf;
+  const gain = audioCtx.createGain(); gain.gain.setValueAtTime(vol,audioCtx.currentTime);
+  src.connect(gain).connect(audioCtx.destination);
+  src.start();
+}
+const sound = {
+  launch:(p)=>{ tone(220+p*140, 0.22,'sawtooth',0.14, 700+p*500); },
+  bounce:()=> tone(320,0.12,'sine',0.18,540),
+  lift:()=> tone(660,0.15,'sine',0.10,880),
+  boost:()=>{ tone(180,0.3,'square',0.13,900); noiseBurst(0.15,0.06); },
+  ufo:()=>{ tone(500,0.28,'sawtooth',0.10,220); },
+  coin:()=> tone(950,0.11,'triangle',0.14,1500),
+  thud:()=> { tone(90,0.09,'sine',0.12,50); },
+  buy:()=> tone(500,0.14,'triangle',0.15,900),
+  denied:()=> tone(140,0.15,'square',0.12,90),
+  click:()=> tone(700,0.06,'triangle',0.08,700),
+};
+function updateMuteBtn(){ document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊'; }
+document.getElementById('muteBtn').addEventListener('click', ()=>{
+  muted = !muted; save.muted = muted; updateMuteBtn(); persistSave();
+  if(!muted) ensureAudio();
+});
+
+/* ===================== UTIL ===================== */
+function rand(a,b){ return a+Math.random()*(b-a); }
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+function clamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
+function easeOutCubic(x){ return 1-Math.pow(1-x,3); }
+let idCounter=1;
+function nextId(){ return idCounter++; }
+
+/* ===================== WORLD STATE ===================== */
+let cameraX=0, cameraY=0;
+let cameraVX=0, cameraVY=0;
+let shakeX=0, shakeY=0, shakeMag=0, shakeT=0;
+let obstacles=[], decorations=[], coins=[], particles=[], floaties=[];
+let generatedUpTo=0;
+let hitSet=new Set();
+let combo=0, coinMoneyThisFlight=0, bounces=0;
+let clock=0;
+
+const gnome = {
+  x:ANCHOR.x, y:0, vx:0, vy:0, radius:20,
+  rotation:0, angVel:0, squashX:1, squashY:1,
+};
+
+let state='idle';        // idle | aiming | flying | landed | returning
+let freeUpgrades=false;
+let freeGnomes=false;
+let emergencyBoosting=false;
+let fuel=100;
+let dragging=false;
+let aimVector={x:0,y:0};
+let bandPos={x:ANCHOR.x,y:0};   // where the band's pouch is drawn — detaches from gnome on release
+let bandSnapping=false;
+
+function restY(){ return GROUND_Y-46; }
+
+function anchorPos(){ return {x:ANCHOR.x, y:GROUND_Y-150}; }
+
+/* ===================== WORLD GENERATION ===================== */
+function makeMushroom(x){
+  return {id:nextId(), type:'mushroom', x, y:GROUND_Y-30, r:30, hue:rand(0,1)<0.5? '#FF6B4A':'#E24B7A', wobble:rand(0,10)};
+}
+function makeMudPit(x){
+  return {id:nextId(), type:'mud', x, y:GROUND_Y-3, w:rand(70,105), h:18, phase:rand(0,10)};
+}
+function makeCloud(x){
+  return {id:nextId(), type:'cloud', x, y:rand(GROUND_Y-420, GROUND_Y-170), r:46, phase:rand(0,10), touched:false};
+}
+function makeFerris(x){
+  return {id:nextId(), type:'ferris', x, y:GROUND_Y-118, r:92, angle:rand(0,6), touched:false};
+}
+function makeUFO(x){
+  return {id:nextId(), type:'ufo', x, baseX:x, y:rand(GROUND_Y-380,GROUND_Y-220), r:38, phase:rand(0,10),
+          patrol:rand(60,140), touched:false, beamFlash:0};
+}
+function makeDecoration(x){
+  const kinds=['flower','rock','bush'];
+  return {type:'deco', kind:kinds[Math.floor(rand(0,kinds.length))], x, hue:rand(0,1)};
+}
+function makeCoinCluster(x){
+  const n = Math.floor(rand(2,4));
+  const baseY = rand(GROUND_Y-260, GROUND_Y-90);
+  const list=[];
+  for(let i=0;i<n;i++){
+    list.push({id:nextId(), type:'coin', x:x+i*26-20, y:baseY - Math.sin(i/(n-1||1)*Math.PI)*46, r:11,
+               value: 4+Math.floor(rand(0,4)), collected:false, spin:rand(0,6)});
+  }
+  return list;
+}
+
+function ensureWorldGenerated(targetX){
+  while (generatedUpTo < targetX){
+    generatedUpTo += rand(230,430);
+    if (generatedUpTo < 480) continue;
+    const roll = Math.random();
+    if (roll < 0.30){
+      obstacles.push(makeMushroom(generatedUpTo));
+    } else if (roll < 0.60){
+      obstacles.push(makeCloud(generatedUpTo));
+    } else if (roll < 0.68){
+      obstacles.push(makeFerris(generatedUpTo));
+      generatedUpTo += 170;
+    } else if (roll < 0.82){
+      obstacles.push(makeUFO(generatedUpTo));
+    } else if (roll < 0.92){
+      obstacles.push(makeMudPit(generatedUpTo));
+    } else {
+      decorations.push(makeDecoration(generatedUpTo));
+    }
+    if (Math.random() < 0.42){
+      coins.push.apply(coins, makeCoinCluster(generatedUpTo + rand(-40,40)));
+    }
+  }
+}
+function pruneOldObjects(){
+  const cutoff = cameraX - 700;
+  if (obstacles.length>4) obstacles = obstacles.filter(o=>o.x>cutoff);
+  if (decorations.length>4) decorations = decorations.filter(o=>o.x>cutoff);
+  if (coins.length>4) coins = coins.filter(o=>o.x>cutoff && !o.collected);
+}
+function resetTouchedFlags(){
+  for(const o of obstacles){ if(o.type==='cloud'||o.type==='ferris'||o.type==='ufo') o.touched=false; }
+}
+
+/* ===================== PARTICLES / FX ===================== */
+function spawnParticles(x,y,color,count,spread,life,size){
+  for(let i=0;i<count;i++){
+    const a = rand(0,Math.PI*2);
+    const sp = rand(spread*0.3, spread);
+    particles.push({x,y,vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - spread*0.2, life:1, maxLife:life||0.6,
+                     color, size:size||4, grav:600});
+  }
+}
+function spawnConfettiBurst(x,y){
+  const colors=['#FF6B4A','#FFD23F','#2FBF8F','#4EC5F1','#FF6B9D'];
+  for(let i=0;i<28;i++){
+    const a = rand(-Math.PI, 0);
+    particles.push({x,y,vx:Math.cos(a)*rand(80,260), vy:Math.sin(a)*rand(80,260)-120, life:1, maxLife:1.3,
+                     color:colors[i%colors.length], size:rand(4,7), grav:420, spin:rand(-8,8), rot:0, rect:true});
+  }
+}
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.vy += (p.grav||500)*dt;
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    if (p.rect) p.rot=(p.rot||0)+(p.spin||0)*dt;
+    p.life -= dt/p.maxLife;
+    if (p.life<=0) particles.splice(i,1);
+  }
+}
+function drawParticles(){
+  for(const p of particles){
+    ctx.globalAlpha = clamp(p.life,0,1);
+    ctx.fillStyle = p.color;
+    if (p.rect){
+      ctx.save();
+      ctx.translate(p.x,p.y); ctx.rotate(p.rot||0);
+      ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*0.6);
+      ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size*clamp(p.life,0.2,1),0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+function showFloaty(x,y,text,color){
+  floaties.push({x,y,text,color:color||'#4A2E1A',life:1});
+}
+function updateFloaties(dt){
+  for(let i=floaties.length-1;i>=0;i--){
+    const f=floaties[i];
+    f.y -= 46*dt;
+    f.life -= dt/1.1;
+    if (f.life<=0) floaties.splice(i,1);
+  }
+}
+function drawFloaties(){
+  ctx.textAlign='center';
+  ctx.font='800 20px Baloo 2, sans-serif';
+  for(const f of floaties){
+    ctx.globalAlpha = clamp(f.life,0,1);
+    ctx.fillStyle='rgba(0,0,0,.25)';
+    ctx.fillText(f.text, f.x+2, f.y+2);
+    ctx.fillStyle=f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha=1;
+}
+
+function cameraShake(mag,dur){ shakeMag=Math.max(shakeMag,mag); shakeT=Math.max(shakeT,dur); }
+function updateShake(dt){
+  if (shakeT>0){
+    shakeT -= dt;
+    const m = shakeMag * Math.max(0,shakeT);
+    shakeX = rand(-m,m); shakeY = rand(-m,m);
+  } else { shakeX=0; shakeY=0; shakeMag=0; }
+}
+
+function triggerSquash(sx,sy){ gnome.squashX=sx; gnome.squashY=sy; }
+function updateSquashSpring(dt){
+  gnome.squashX += (1-gnome.squashX)*Math.min(1,dt*10);
+  gnome.squashY += (1-gnome.squashY)*Math.min(1,dt*10);
+}
+
+/* ===================== UPGRADE EFFECTS ===================== */
+function maxLaunchSpeed(){ return UPGRADES.power.effect(save.upgrades.power); }
+function gravityVal(){ return Math.max(650, UPGRADES.aero.effect(save.upgrades.aero)); }
+function bounceMult(){ return UPGRADES.bounce.effect(save.upgrades.bounce); }
+function ferrisMult(){ return UPGRADES.ferris.effect(save.upgrades.ferris); }
+function moneyMult(){ return UPGRADES.luck.effect(save.upgrades.luck); }
+function maxFuel(){ return UPGRADES.fuel.effect(save.upgrades.fuel); }
+function emergencyEngineMult(){ return UPGRADES.engine.effect(save.upgrades.engine); }
+function selectedGnomeStats(){ return GNOMES[save.selectedGnome].stats; }
+function refillFuel(){ fuel=maxFuel(); updateFuelHUD(); }
+function updateFuelHUD(){
+  const pct = maxFuel()>0 ? clamp(fuel/maxFuel(),0,1) : 0;
+  const fill=document.getElementById('fuelFill');
+  const text=document.getElementById('fuelText');
+  const btn=document.getElementById('boostBtn');
+  if(fill) fill.style.width=(pct*100)+'%';
+  if(text) text.textContent=Math.round(pct*100)+'%';
+  if(btn) btn.disabled = state!=='flying' || fuel<=0.1;
+}
+
+/* ===================== INPUT ===================== */
+function getPointer(e){
+  const r = canvas.getBoundingClientRect();
+  const cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  const cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return {x:cx-r.left, y:cy-r.top};
+}
+function gnomeScreenPos(){ return {x:gnome.x-cameraX, y:gnome.y-cameraY}; }
+
+canvas.addEventListener('pointerdown', (e)=>{
+  if (state!=='idle') return;
+  ensureAudio();
+  const p = getPointer(e);
+  if (dist(p, gnomeScreenPos()) < 80){
+    dragging=true; state='aiming'; bandSnapping=false;
+    canvas.classList.add('dragging');
+    document.getElementById('aimInfo').classList.add('show');
+    document.getElementById('aimHint').classList.add('hidden');
+    updateAim(p);
+  }
+});
+window.addEventListener('pointermove', (e)=>{
+  if (!dragging) return;
+  updateAim(getPointer(e));
+});
+window.addEventListener('pointerup', ()=>{
+  if (!dragging) return;
+  dragging=false;
+  canvas.classList.remove('dragging');
+  releaseAim();
+});
+canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchmove', (e)=>{ e.preventDefault(); }, {passive:false});
+
+function updateAim(p){
+  const A = anchorPos();
+  const worldX = p.x + cameraX;
+  const worldY = p.y + cameraY;
+  let dx = worldX - A.x, dy = worldY - A.y;
+  dx = Math.min(dx, 0);   // only pull back (left)
+  dy = Math.max(dy, 0);   // only pull down
+  const d = Math.hypot(dx,dy);
+  if (d > MAX_PULL){ const s=MAX_PULL/d; dx*=s; dy*=s; }
+  gnome.x = A.x+dx; gnome.y = A.y+dy;
+  aimVector = {x:dx,y:dy};
+  bandPos.x = gnome.x; bandPos.y = gnome.y;
+  const power = Math.hypot(dx,dy)/MAX_PULL;
+  const launch = {x:-dx, y:-dy};
+  const angleDeg = Math.round(Math.atan2(-launch.y, launch.x||0.0001) * 180/Math.PI);
+  document.getElementById('angleVal').textContent = clamp(angleDeg,0,90);
+  document.getElementById('powerVal').textContent = Math.round(power*100);
+}
+
+function releaseAim(){
+  document.getElementById('aimInfo').classList.remove('show');
+  const power = Math.hypot(aimVector.x,aimVector.y)/MAX_PULL;
+  if (power < 0.09){
+    gnome.x = ANCHOR.x; gnome.y = restY();
+    aimVector = {x:0,y:0};
+    bandPos.x = ANCHOR.x; bandPos.y = restY();
+    bandSnapping = false;
+    state='returning';
+    document.getElementById('aimHint').classList.remove('hidden');
+    return;
+  }
+  const speed = power*maxLaunchSpeed()*selectedGnomeStats().launch;
+  const norm = Math.hypot(aimVector.x,aimVector.y)||1;
+  gnome.vx = (-aimVector.x/norm)*speed;
+  gnome.vy = (-aimVector.y/norm)*speed;
+  state='flying';
+  emergencyBoosting=false;
+  save.stats.launches++;
+  refillFuel();
+  bandSnapping = true;   // gnome is free — the band snaps back to rest instead of following it
+  bounces=0; hitSet.clear(); combo=0; coinMoneyThisFlight=0;
+  resetTouchedFlags();
+  triggerSquash(0.62,1.55);
+  cameraShake(6,0.15);
+  sound.launch(power);
+  document.getElementById('distanceLive').classList.remove('hidden');
+}
+
+function updateBandSnap(dt){
+  if (!bandSnapping) return;
+  const rx = ANCHOR.x, ry = restY();
+  bandPos.x += (rx-bandPos.x)*Math.min(1,dt*18);
+  bandPos.y += (ry-bandPos.y)*Math.min(1,dt*18);
+  if (Math.abs(bandPos.x-rx)<0.6 && Math.abs(bandPos.y-ry)<0.6){
+    bandPos.x=rx; bandPos.y=ry; bandSnapping=false;
+  }
+}
+
+/* ===================== PHYSICS / COLLISIONS ===================== */
+function physicsStep(dt){
+  const stats = selectedGnomeStats();
+  const inLowGravity = gnome.y < SPACE_LOW_GRAVITY_Y;
+  const activeGravity = inLowGravity ? SPACE_LOW_GRAVITY : gravityVal()*stats.gravity;
+  gnome.vy += activeGravity*dt;
+  const dragStep = Math.pow(stats.drag, dt*60);
+  gnome.vx *= dragStep;
+  gnome.vy *= dragStep;
+  gnome.x += gnome.vx*dt;
+  gnome.y += gnome.vy*dt;
+  const targetRot = clamp(Math.atan2(gnome.vy,gnome.vx)*0.35, -0.9, 0.9);
+  gnome.rotation += (targetRot-gnome.rotation)*Math.min(1,dt*4) + gnome.angVel*dt;
+  gnome.angVel *= Math.pow(0.03, dt);
+  updateSquashSpring(dt);
+}
+
+
+function updateEmergencyBoost(dt){
+  const allowed = state==='flying' && fuel>0.1;
+  if(!emergencyBoosting || !allowed){
+    if(fuel<=0.1) emergencyBoosting=false;
+    return;
+  }
+  // Emergency boost is a pure vertical lift. Keep it strong near the ground,
+  // but taper it heavily in the space zone so it cannot launch the gnome
+  // thousands of metres upward.
+  const spaceStart = SPACE_Y + 120;
+  const spaceDeep = SPACE_Y - 360;
+  const spaceT = clamp((spaceStart - gnome.y) / (spaceStart - spaceDeep), 0, 1);
+  const spaceFactor = 1 - spaceT*0.78; // 100% -> 22% thrust in deep space
+  const thrust = 700 * emergencyEngineMult() * selectedGnomeStats().boost * spaceFactor;
+  gnome.vy -= thrust*dt;
+  const cap = maxLaunchSpeed()*(1.35 - spaceT*0.55);
+  gnome.vy = Math.max(gnome.vy, -cap);
+  fuel = Math.max(0, fuel - 28*dt);
+  updateFuelHUD();
+  if(Math.random()<0.18){
+    spawnParticles(gnome.x-18,gnome.y+18,'#FFD23F',1,35,0.25,3);
+  }
+}
+
+function checkCollisions(dt){
+  const bm = bounceMult()*selectedGnomeStats().bounce;
+  for (const o of obstacles){
+    if (Math.abs(o.x-gnome.x) > 260) continue;
+    if (o.type==='mushroom'){
+      if (!hitSet.has(o.id) && dist(gnome,o) < gnome.radius+o.r-6 && gnome.vy>0){
+        hitSet.add(o.id);
+        gnome.vy = -(480+380*bm);
+        gnome.vx *= 1.06;
+        gnome.angVel += 7;
+        triggerSquash(1.5,0.55);
+        spawnParticles(o.x,o.y-20,'#fff',10,140,0.5,4);
+        spawnParticles(o.x,o.y-20,o.hue,8,160,0.5,4);
+        cameraShake(4,0.12);
+        sound.bounce();
+        combo++; showFloaty(o.x,o.y-46,'BOING!','#FF6B4A');
+      }
+    } else if (o.type==='cloud'){
+      const bobY = o.y+Math.sin(clock*1.2+o.phase)*8;
+      if (dist(gnome,{x:o.x,y:bobY}) < gnome.radius+o.r){
+        // Clouds now act as gentle air resistance instead of giving an upward boost.
+        // This makes them useful for bleeding off speed, especially at high upgrades.
+        const brake = Math.pow(0.58, dt);
+        gnome.vx *= brake;
+        gnome.vy *= Math.pow(0.82, dt);
+        if (!o.touched){
+          o.touched=true; combo++;
+          showFloaty(o.x,bobY-40,'SLOW!','#4EC5F1');
+          spawnParticles(o.x,bobY,'#ffffff',10,90,0.7,5);
+          sound.lift();
+        }
+      }
+    } else if (o.type==='ferris'){
+      o.angle += dt*9;
+      if (!hitSet.has(o.id) && dist(gnome,o) < gnome.radius+o.r-14){
+        hitSet.add(o.id);
+        const boost = 900*bm*ferrisMult();
+        gnome.vx = boost*0.82;
+        gnome.vy = -boost*0.58;
+        gnome.angVel += 22;
+        triggerSquash(1.6,0.5);
+        cameraShake(14,0.35);
+        spawnParticles(o.x,o.y,'#FFD23F',16,220,0.7,5);
+        spawnParticles(o.x,o.y,'#FF6B9D',10,200,0.7,5);
+        sound.boost();
+        combo++;
+        save.stats.ferrisHits++;
+        checkAchievements();
+        showFloaty(o.x,o.y-110,'WHEEE!','#FFD23F');
+      }
+    } else if (o.type==='ufo'){
+      o.x = o.baseX + Math.sin(clock*0.6+o.phase)*o.patrol;
+      const bobY = o.y+Math.sin(clock*1.4+o.phase)*10;
+      if (o.beamFlash>0) o.beamFlash -= dt;
+      if (!hitSet.has(o.id) && dist(gnome,{x:o.x,y:bobY}) < gnome.radius+o.r-10){
+        hitSet.add(o.id);
+        const boost = 1300*bm;
+        gnome.vx = boost*0.97;
+        gnome.vy = -boost*0.27;
+        gnome.angVel += 34;
+        o.beamFlash = 0.5;
+        triggerSquash(1.3,0.7);
+        cameraShake(10,0.3);
+        spawnParticles(o.x,bobY,'#7CFC9C',14,200,0.7,5);
+        sound.ufo();
+        combo++; showFloaty(o.x,bobY-50,'ABDUCTED!','#2FBF8F');
+      }
+    }
+  }
+  for (const c of coins){
+    if (c.collected) continue;
+    if (Math.abs(c.x-gnome.x) > 200) continue;
+    if (dist(gnome,c) < gnome.radius+c.r){
+      c.collected=true;
+      save.stats.totalCoins++;
+      checkAchievements();
+      coinMoneyThisFlight += c.value;
+      spawnParticles(c.x,c.y,'#FFD23F',8,120,0.5,3);
+      showFloaty(c.x,c.y-30,'+$'+c.value,'#FFB238');
+      sound.coin();
+    }
+  }
+}
+
+function checkGround(){
+  if (gnome.y + gnome.radius > GROUND_Y){
+    gnome.y = GROUND_Y - gnome.radius;
+    const speed = Math.hypot(gnome.vx,gnome.vy);
+    if (speed < 95 || bounces>22){ finishFlight(); return; }
+    gnome.vy = -Math.abs(gnome.vy)*0.42;
+
+    let inMud = false;
+    for (const o of obstacles){
+      if (o.type!=='mud') continue;
+      if (Math.abs(o.x-gnome.x) < o.w/2 + gnome.radius*0.35){
+        inMud = true;
+        break;
+      }
+    }
+    gnome.vx *= inMud ? 0.18 : 0.72;
+    gnome.angVel *= 0.5;
+    triggerSquash(1.5,0.55);
+    spawnParticles(gnome.x, GROUND_Y, inMud ? '#5f4a2b' : '#8a5a34', inMud ? 12 : 8, 120, 0.5, 4);
+    if (inMud){
+      save.stats.mudHits++;
+      checkAchievements();
+      showFloaty(gnome.x, GROUND_Y-42, 'MUD! -75%', '#6b5330');
+    }
+    cameraShake(Math.min(8,speed*0.02),0.12);
+    sound.thud();
+    bounces++;
+    save.stats.totalBounces++;
+    checkAchievements();
+  }
+}
+
+function renderAchievements(){
+  const list=document.getElementById('achievementList');
+  if(!list) return;
+  let unlockedCount=0;
+  list.innerHTML='';
+  ACHIEVEMENT_ORDER.forEach(key=>{
+    const a=ACHIEVEMENTS[key];
+    const unlocked=!!save.achievements.unlocked[key];
+    if(unlocked) unlockedCount++;
+    const card=document.createElement('div');
+    card.className='achievementCard '+(unlocked?'unlocked':'locked');
+    card.innerHTML=`<div class="achievementIcon">${unlocked?a.icon:'🔒'}</div><div class="achievementBody"><div class="achievementName">${a.name}</div><div class="achievementDesc">${a.desc}</div><div class="achievementStatus">${unlocked?'UNLOCKED':'LOCKED'}</div></div>`;
+    list.appendChild(card);
+  });
+  document.getElementById('achievementCount').textContent=unlockedCount+' / '+ACHIEVEMENT_ORDER.length;
+}
+function queueAchievementPopup(key){
+  achievementPopupQueue.push(key);
+  if(achievementPopupBatchTimer) clearTimeout(achievementPopupBatchTimer);
+  achievementPopupBatchTimer=setTimeout(()=>{
+    achievementPopupBatchTimer=null;
+    const highestByCategory=new Map();
+    for(const queuedKey of achievementPopupQueue){
+      const category=achievementCategory(queuedKey);
+      const current=highestByCategory.get(category);
+      if(!current || achievementTier(queuedKey)>achievementTier(current)) highestByCategory.set(category,queuedKey);
+    }
+    achievementPopupQueue=[...highestByCategory.values()].sort((a,b)=>ACHIEVEMENT_ORDER.indexOf(a)-ACHIEVEMENT_ORDER.indexOf(b));
+    processAchievementPopupQueue();
+  },120);
+}
+function processAchievementPopupQueue(){
+  if(achievementPopupBusy || !achievementPopupQueue.length) return;
+  const key=achievementPopupQueue.shift();
+  const a=ACHIEVEMENTS[key];
+  const popup=document.getElementById('achievementPopup');
+  document.getElementById('achievementPopupName').textContent=a.name;
+  document.getElementById('achievementPopupDesc').textContent=a.desc;
+  popup.classList.add('show');
+  achievementPopupBusy=true;
+  ensureAudio();
+  tone(880,0.12,'triangle',0.12,1320);
+  setTimeout(()=>{
+    popup.classList.remove('show');
+    setTimeout(()=>{ achievementPopupBusy=false; processAchievementPopupQueue(); },220);
+  },2300);
+}
+function checkAchievements(){
+  let changed=false;
+  ACHIEVEMENT_ORDER.forEach(key=>{
+    if(!save.achievements.unlocked[key] && ACHIEVEMENTS[key].check()){
+      save.achievements.unlocked[key]=true;
+      queueAchievementPopup(key);
+      changed=true;
+    }
+  });
+  if(changed){ persistSave(); renderAchievements(); }
+}
+
+function finishFlight(){
+  state='landed';
+  const distM = Math.max(0, Math.round((gnome.x-ANCHOR.x)/METER));
+  const mult = moneyMult();
+  const comboMult = 1+combo*0.12;
+  const earned = Math.round(distM*2*mult*comboMult) + coinMoneyThisFlight;
+  const wasRecord = distM > save.best;
+  const oldMoney = save.money;
+  save.money += earned;
+  if (wasRecord) save.best = distM;
+  persistSave();
+  document.getElementById('distanceLive').classList.add('hidden');
+
+  document.getElementById('resultDistance').textContent = distM;
+  document.getElementById('resultMoney').textContent = '$'+earned;
+  document.getElementById('recordBanner').classList.toggle('show', wasRecord);
+  document.getElementById('resultOverlay').classList.remove('hidden');
+  animateNumber(document.getElementById('moneyVal'), oldMoney, save.money, 700);
+  updateHUD();
+  save.stats.bestDistance = Math.max(save.stats.bestDistance, distM);
+  save.stats.bestAltitude = Math.max(save.stats.bestAltitude, gameAltitude());
+  checkAchievements();
+  if (wasRecord){ spawnConfettiBurst(gnome.x, gnome.y-40); cameraShake(10,0.4); }
+}
+
+/* ===================== RESET / RETURN ===================== */
+function resetForNewLaunch(){
+  document.getElementById('resultOverlay').classList.add('hidden');
+
+  // Start the new run at the actual beginning of the world. Previously the
+  // camera stayed at the end of the previous flight while the new world was
+  // generated, then pruneOldObjects() immediately deleted the beginning of
+  // that world. The result was an empty course until a page refresh.
+  cameraX=0;
+  cameraY=0;
+  cameraVX=0;
+  cameraVY=0;
+
+  const A = anchorPos();
+  gnome.x=A.x; gnome.y=restY(); gnome.vx=0; gnome.vy=0; gnome.rotation=0; gnome.angVel=0;
+  gnome.squashX=1; gnome.squashY=1;
+  bandPos.x=A.x; bandPos.y=restY(); bandSnapping=false;
+  hitSet.clear(); combo=0; coinMoneyThisFlight=0; bounces=0; emergencyBoosting=false; refillFuel();
+
+  obstacles=[]; decorations=[]; coins=[]; particles=[]; floaties=[];
+  generatedUpTo=0;
+
+  // Seed the first section immediately so the field is visible before the
+  // next animation tick, then let normal streaming continue from there.
+  ensureWorldGenerated(W + 900);
+
+  state='returning';
+  document.getElementById('aimHint').classList.remove('hidden');
+}
+document.getElementById('againBtn').addEventListener('click', ()=>{ sound.click(); resetForNewLaunch(); });
+
+
+/* ===================== SPACE ZONE ===================== */
+const SPACE_Y = -560;
+const SPACE_ROCKET_Y = -900;
+const SPACE_LOW_GRAVITY_Y = SPACE_ROCKET_Y - 420;
+const SPACE_BOOST = 1150;
+const SPACE_LOW_GRAVITY = 210;
+let spaceRockets = [];
+
+function ensureSpaceRockets(){
+  const minX = Math.max(0, gnome.x - 1800);
+  const maxX = gnome.x + 2200;
+  for(let x=Math.floor(minX/820)*820; x<=maxX; x+=820){
+    if (!spaceRockets.some(r=>Math.abs(r.x-x)<5)){
+      const row = Math.abs(Math.floor(x/820)) % 3;
+      spaceRockets.push({
+        x,
+        y: SPACE_ROCKET_Y - 100 - row*220,
+        phase: Math.random()*Math.PI*2,
+        hitUntil: 0
+      });
+    }
+  }
+  spaceRockets = spaceRockets.filter(r => r.x > cameraX-1000 && r.x < cameraX+W+2600);
+}
+
+function updateSpace(dt){
+  ensureSpaceRockets();
+  if (state !== 'flying' || gnome.y > SPACE_Y - 180){
+    return;
+  }
+
+  for(const r of spaceRockets){
+    const ry = r.y + Math.sin(clock*1.7+r.phase)*12;
+    const rx = r.x + Math.cos(clock*0.55+r.phase)*18;
+
+    if (clock < r.hitUntil) continue;
+
+    if (Math.abs(gnome.x-rx) < 48 && Math.abs(gnome.y-ry) < 58){
+      r.hitUntil = clock + 0.65;
+
+      // Positive Y velocity sends the gnome downward toward the ground.
+      gnome.vy = Math.max(gnome.vy, SPACE_BOOST);
+      gnome.vx *= 0.94;
+      triggerSquash(1.45,0.62);
+      spawnParticles(rx,ry+28,'#FFD23F',18,180,0.6,4);
+      spawnParticles(rx,ry+25,'#FFFFFF',10,120,0.45,3);
+      showFloaty(rx,ry-55,'ROCKET BOOST!','#FFD23F');
+      cameraShake(8,0.22);
+      sound.boost();
+    }
+  }
+}
+
+function drawSpaceArea(){
+  // Screen-space space background. This avoids any camera/world transform
+  // conflicts and guarantees the transition is visible.
+  const boundaryY = SPACE_Y - cameraY;
+  const lowGravityY = SPACE_LOW_GRAVITY_Y - cameraY;
+  const fade = 260;
+
+  // At the start of the game, the boundary is above the screen
+  // (negative screen Y). Nothing should change yet.
+  if (boundaryY <= 0) return;
+
+  ctx.save();
+
+  // Once the boundary enters the screen, the area ABOVE it is space.
+  // The transition grows smoothly as the camera moves higher.
+  const g = ctx.createLinearGradient(0, 0, 0, Math.min(H, boundaryY + fade));
+  g.addColorStop(0, '#10152f');
+  g.addColorStop(Math.max(0, (boundaryY-220)/(boundaryY+fade)), '#172b62');
+  g.addColorStop(Math.max(0, (boundaryY-110)/(boundaryY+fade)), '#315f9b');
+  g.addColorStop(Math.min(0.99, boundaryY/(boundaryY+fade)), '#6ea8ff');
+  g.addColorStop(1, 'rgba(110,168,255,0)');
+
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, Math.min(H, boundaryY + fade));
+
+  // Keep the same fade even after the boundary passes below the screen.
+  // This prevents the sky from snapping instantly to solid dark blue.
+
+  // Low-gravity zone begins above the rocket field.
+  if (lowGravityY < H){
+    const lowGravityScreenY = Math.max(34, lowGravityY);
+    ctx.font='900 18px system-ui, sans-serif';
+    ctx.fillStyle='rgba(255,255,255,.92)';
+    ctx.textAlign='left';
+    ctx.fillText('🌙 LOW GRAVITY',24,lowGravityScreenY);
+  }
+
+  // Stars.
+  if (boundaryY > 0 && boundaryY < H){
+    ctx.fillStyle='rgba(255,255,255,.92)';
+    const first = Math.floor((cameraX-250)/85);
+    const last = Math.ceil((cameraX+W+250)/85);
+    for(let i=first;i<=last;i++){
+      const seed=Math.abs(i*92821);
+      const sx=i*85+((seed%31))-cameraX;
+      const sy=(seed%6200)/6200*Math.max(40,Math.min(H,boundaryY)-20);
+      const size=1+(seed%3)*0.7;
+      if(sy>=5 && sy<Math.min(H,boundaryY)-10) ctx.fillRect(sx,sy,size,size);
+    }
+  }
+
+  // Rockets are placed in world space, then converted to screen space.
+  ensureSpaceRockets();
+  for(const r of spaceRockets){
+    const rx=r.x+Math.cos(clock*0.55+r.phase)*18;
+    const ry=r.y+Math.sin(clock*1.7+r.phase)*12;
+    const sx=rx-cameraX;
+    const sy=ry-cameraY;
+
+    if(sx<-70 || sx>W+70 || sy<-70 || sy>H+70) continue;
+    if(sy > boundaryY-25) continue; // rockets stay inside the space zone
+
+    ctx.save();
+    ctx.translate(sx,sy);
+    ctx.globalAlpha=clock<r.hitUntil?0.35:1;
+    ctx.font='48px sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText('🚀',0,0);
+    ctx.restore();
+  }
+
+  // Space label.
+  if(boundaryY < H){
+    ctx.font='900 20px system-ui, sans-serif';
+    ctx.fillStyle='rgba(255,255,255,.96)';
+    ctx.textAlign='left';
+    ctx.fillText('🌌 OUTER SPACE',24,Math.max(32,Math.min(H-20,boundaryY-25)));
+  }
+
+  ctx.restore();
+}
+
+/* ===================== CAMERA ===================== */
+function updateCamera(dt){
+  // Use a critically-damped spring instead of directly lerping the camera.
+  // This keeps the scrolling fluid when the gnome's speed changes suddenly
+  // after a bounce/boost, while remaining framerate independent.
+  let targetX;
+  if (state==='flying' || state==='landed'){
+    // Follow fast gnomes more aggressively so high-speed gnomes (especially Void)
+    // stay comfortably inside the viewport instead of outrunning the camera.
+    const leadTarget = clamp(gnome.vx*0.12, -140, 140);
+    targetX = Math.max(0, gnome.x + leadTarget - W*0.43);
+  } else {
+    targetX = 0;
+  }
+
+  const springX = 78;
+  const dampingX = 17;
+  cameraVX += (targetX-cameraX)*springX*dt;
+  cameraVX *= Math.exp(-dampingX*dt);
+  cameraX += cameraVX*dt;
+
+  if (cameraX < 0){
+    cameraX = 0;
+    if (cameraVX < 0) cameraVX = 0;
+  }
+
+  // Same spring treatment vertically so the camera does not "snap" when
+  // the gnome rises or falls.
+  const followY = H*0.4;
+  const targetY = clamp(gnome.y - followY, -4500, 0);
+  const springY = 38;
+  const dampingY = 12;
+  cameraVY += (targetY-cameraY)*springY*dt;
+  cameraVY *= Math.exp(-dampingY*dt);
+  cameraY += cameraVY*dt;
+
+  if (cameraY > 0){
+    cameraY = 0;
+    if (cameraVY > 0) cameraVY = 0;
+  }
+
+  if (state==='returning' && Math.abs(cameraX)<0.5 && Math.abs(cameraVX)<2){
+    cameraX=0; cameraVX=0;
+    cameraY=0; cameraVY=0;
+    state='idle';
+  }
+}
+
+function gameAltitude(){
+  // Ground level is altitude 0, using the game's meter scale.
+  return Math.max(0, Math.round((GROUND_Y - gnome.y) / METER));
+}
+
+function updateAltitudeHUD(){
+  const el = document.getElementById('altitudeVal');
+  if (!el) return;
+  el.textContent = 'Altitude ' + gameAltitude() + 'm';
+}
+
+/* ===================== UPDATE / RENDER LOOP ===================== */
+function anyPanelOpen(){
+  return !document.getElementById('resultOverlay').classList.contains('hidden') ||
+         !document.getElementById('shopOverlay').classList.contains('hidden') ||
+         !document.getElementById('achievementOverlay').classList.contains('hidden');
+}
+
+function update(dt){
+  clock += dt;
+  updateSpace(dt);
+  updateParticles(dt);
+  updateFloaties(dt);
+  updateShake(dt);
+  updateBandSnap(dt);
+
+  if (state==='flying'){
+    physicsStep(dt);
+    save.stats.bestAltitude = Math.max(save.stats.bestAltitude, gameAltitude());
+    if(!save.stats.outerSpace && gnome.y <= SPACE_Y){
+      save.stats.outerSpace=true;
+      checkAchievements();
+    }
+    updateEmergencyBoost(dt);
+    checkCollisions(dt);
+    checkGround();
+    const distM = Math.max(0, Math.round((gnome.x-ANCHOR.x)/METER));
+    const dl = document.getElementById('distanceLive');
+    dl.textContent = distM+'m';
+  } else {
+    // idle ambient sway
+    if (state==='idle'){
+      gnome.x = ANCHOR.x;
+      gnome.y = restY() + Math.sin(clock*1.6)*3;
+    }
+    updateSquashSpring(dt);
+  }
+  // ambient world animation always runs
+  for (const o of obstacles){
+    if (o.type==='ferris' && state!=='flying') o.angle += dt*9;
+    if (o.type==='ufo' && state!=='flying'){
+      o.x = o.baseX + Math.sin(clock*0.6+o.phase)*o.patrol;
+    }
+  }
+  updateCamera(dt);
+  updateAltitudeHUD();
+
+  // Stream the world after camera movement. This avoids generating a huge
+  // section at the old camera position when a new run begins.
+  ensureWorldGenerated(cameraX + W + 900);
+  pruneOldObjects();
+}
+
+function skyGradient(){
+  const g = ctx.createLinearGradient(0,0,0,GROUND_Y);
+  const t = clamp(gnome.x/6000, 0, 1);
+  const top = lerpColor('#FF8B5E','#6EA8FF', t);
+  const mid = lerpColor('#FFC98B','#B7D9FF', t);
+  const bot = lerpColor('#FFEBBE','#EAF3FF', t);
+  g.addColorStop(0, top); g.addColorStop(0.55, mid); g.addColorStop(1, bot);
+  return g;
+}
+function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]; }
+function lerpColor(a,b,t){
+  const A=hexToRgb(a), B=hexToRgb(b);
+  const r=Math.round(A[0]+(B[0]-A[0])*t), g=Math.round(A[1]+(B[1]-A[1])*t), bch=Math.round(A[2]+(B[2]-A[2])*t);
+  return 'rgb('+r+','+g+','+bch+')';
+}
+
+function drawBackground(){
+  const pad = Math.abs(cameraY) + H*0.3;
+  ctx.fillStyle = skyGradient();
+  ctx.fillRect(0,-pad,W,H+pad);
+  // sun
+  ctx.save();
+  ctx.globalAlpha=0.9;
+  ctx.fillStyle='#FFF3C4';
+  ctx.beginPath(); ctx.arc(W*0.82,H*0.22,54,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // far hills (parallax)
+  const p1 = cameraX*0.15;
+  ctx.fillStyle='rgba(120,150,90,0.35)';
+  drawHillRow(p1, GROUND_Y-60, 260, 60);
+  const p2 = cameraX*0.35;
+  ctx.fillStyle='rgba(90,130,70,0.45)';
+  drawHillRow(p2, GROUND_Y-30, 220, 46);
+  // birds
+  ctx.strokeStyle='rgba(74,46,26,0.4)';
+  ctx.lineWidth=2;
+  for(let i=0;i<3;i++){
+    const bx = ((i*260 - cameraX*0.4) % (W+200) + (W+200)) % (W+200) - 100;
+    const by = 90+i*46 + Math.sin(clock*2+i)*6;
+    ctx.beginPath();
+    ctx.moveTo(bx-9,by); ctx.quadraticCurveTo(bx-3,by-7,bx,by);
+    ctx.quadraticCurveTo(bx+3,by-7,bx+9,by);
+    ctx.stroke();
+  }
+}
+function drawHillRow(offset,y,step,amp){
+  // Sample the hill continuously across the screen instead of snapping
+  // vertices to the old `step` grid. The old modulo-based positioning made
+  // the whole silhouette jump in chunks as cameraX changed.
+  const sample = 8;
+  ctx.beginPath();
+  ctx.moveTo(0,H);
+
+  let x = 0;
+  let prevY = y - Math.sin((x + offset)*0.006)*amp - amp;
+  ctx.lineTo(x, prevY);
+
+  for(x=sample; x<=W; x+=sample){
+    const hy = y - Math.sin((x + offset)*0.006)*amp - amp;
+    ctx.lineTo(x, hy);
+    prevY = hy;
+  }
+
+  ctx.lineTo(W,H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGround(){
+  const g = ctx.createLinearGradient(0,GROUND_Y,0,H);
+  g.addColorStop(0,'#7BC96F');
+  g.addColorStop(1,'#4E9950');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+  ctx.fillStyle='rgba(255,255,255,0.18)';
+  ctx.fillRect(0,GROUND_Y,W,4);
+  // grass tufts (world-anchored)
+  ctx.strokeStyle='rgba(60,110,50,0.5)';
+  ctx.lineWidth=2;
+  const start = Math.floor((cameraX-40)/34)*34;
+  for(let wx=start; wx<cameraX+W+40; wx+=34){
+    const sx = wx-cameraX;
+    const h = 6+((wx*13)%7);
+    ctx.beginPath(); ctx.moveTo(sx,GROUND_Y+6); ctx.lineTo(sx+3,GROUND_Y+6-h); ctx.stroke();
+  }
+}
+
+function drawDecorations(){
+  for (const d of decorations){
+    if (d.x-cameraX < -60 || d.x-cameraX > W+60) continue;
+    const sx = d.x-cameraX;
+    if (d.kind==='flower'){
+      ctx.fillStyle = d.hue<0.5? '#FF6B9D':'#FFD23F';
+      for(let i=0;i<5;i++){
+        const a=i/5*Math.PI*2;
+        ctx.beginPath(); ctx.arc(sx+Math.cos(a)*6, GROUND_Y-10+Math.sin(a)*6, 4,0,Math.PI*2); ctx.fill();
+      }
+      ctx.fillStyle='#FFF3C4';
+      ctx.beginPath(); ctx.arc(sx,GROUND_Y-10,3.5,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#3d7a3f'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(sx,GROUND_Y-6); ctx.lineTo(sx,GROUND_Y+2); ctx.stroke();
+    } else if (d.kind==='rock'){
+      ctx.fillStyle='#9c9086';
+      ctx.beginPath(); ctx.ellipse(sx,GROUND_Y-6,14,10,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#b5aa9d';
+      ctx.beginPath(); ctx.ellipse(sx-4,GROUND_Y-10,6,4,0,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle='#4E9950';
+      ctx.beginPath(); ctx.arc(sx,GROUND_Y-8,13,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#5FB35F';
+      ctx.beginPath(); ctx.arc(sx-6,GROUND_Y-14,9,0,Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+function drawMudPit(o){
+  const sx=o.x-cameraX;
+  ctx.save();
+  ctx.translate(sx,o.y);
+  ctx.fillStyle='#6b5330';
+  ctx.beginPath();
+  ctx.ellipse(0,0,o.w/2,o.h/2,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='rgba(74,46,26,.35)';
+  for(let i=0;i<4;i++){
+    const px = (i-1.5)*o.w*0.18;
+    const py = Math.sin(clock*2+o.phase+i)*2;
+    ctx.beginPath();
+    ctx.ellipse(px,py,8+i*1.5,3.5,0,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawMushroom(o){
+  const sx=o.x-cameraX;
+  ctx.save();
+  ctx.translate(sx,o.y);
+  ctx.fillStyle='#F4E3C1';
+  ctx.fillRect(-7,6,14,20);
+  ctx.beginPath(); ctx.ellipse(0,4,32,20,0,0,Math.PI*2); ctx.fillStyle=o.hue; ctx.fill();
+  ctx.fillStyle='#fff';
+  [[-14,-2],[10,2],[0,-10],[18,-6]].forEach(([dx,dy])=>{
+    ctx.beginPath(); ctx.arc(dx,dy,4.2,0,Math.PI*2); ctx.fill();
+  });
+  ctx.restore();
+}
+function drawCloud(o){
+  const sx=o.x-cameraX;
+  const by = o.y+Math.sin(clock*1.2+o.phase)*8;
+  ctx.save();
+  ctx.globalAlpha=0.95;
+  ctx.fillStyle='#ffffff';
+  [[0,0,30],[-26,6,22],[26,6,22],[-10,-12,20],[14,-12,18]].forEach(([dx,dy,r])=>{
+    ctx.beginPath(); ctx.arc(sx+dx,by+dy,r,0,Math.PI*2); ctx.fill();
+  });
+  ctx.restore();
+}
+function drawFerris(o){
+  const sx=o.x-cameraX;
+  ctx.save();
+  ctx.translate(sx,o.y);
+  // supports
+  ctx.strokeStyle='#7A4B2E'; ctx.lineWidth=8; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-40,GROUND_Y-o.y); ctx.lineTo(0,0); ctx.lineTo(40,GROUND_Y-o.y); ctx.stroke();
+  // outer ring
+  ctx.rotate(o.angle);
+  ctx.strokeStyle='#5C3820'; ctx.lineWidth=7;
+  ctx.beginPath(); ctx.arc(0,0,o.r,0,Math.PI*2); ctx.stroke();
+  const colors=['#FF6B9D','#4EC5F1','#FFD23F','#7CE38C'];
+  for(let i=0;i<8;i++){
+    const a=i/8*Math.PI*2;
+    const gx=Math.cos(a)*o.r, gy=Math.sin(a)*o.r;
+    ctx.strokeStyle='#5C3820'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(gx,gy); ctx.stroke();
+    ctx.fillStyle=colors[i%colors.length];
+    ctx.beginPath(); ctx.arc(gx,gy,11,0,Math.PI*2); ctx.fill();
+  }
+  ctx.fillStyle='#5C3820';
+  ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawUFO(o){
+  const sx=o.x-cameraX;
+  const by=o.y+Math.sin(clock*1.4+o.phase)*10;
+  ctx.save();
+  if (o.beamFlash>0){
+    ctx.globalAlpha = o.beamFlash;
+    const grad = ctx.createLinearGradient(sx,by,sx,GROUND_Y);
+    grad.addColorStop(0,'rgba(124,252,156,0.55)');
+    grad.addColorStop(1,'rgba(124,252,156,0)');
+    ctx.fillStyle=grad;
+    ctx.beginPath(); ctx.moveTo(sx-8,by+6); ctx.lineTo(sx+8,by+6); ctx.lineTo(sx+38,GROUND_Y); ctx.lineTo(sx-38,GROUND_Y); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  ctx.fillStyle='#35C6A7';
+  ctx.beginPath(); ctx.ellipse(sx,by,40,14,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#DFF7EE';
+  ctx.beginPath(); ctx.arc(sx,by-10,16,Math.PI,0); ctx.fill();
+  for(let i=0;i<5;i++){
+    const blink = 0.5+0.5*Math.sin(clock*4+i*1.3);
+    ctx.fillStyle = 'rgba(255,214,90,'+(0.4+0.6*blink)+')';
+    ctx.beginPath(); ctx.arc(sx-32+i*16, by+4, 3.5,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawCoin(c){
+  if (c.collected) return;
+  const sx=c.x-cameraX;
+  ctx.save();
+  ctx.translate(sx,c.y);
+  const s = Math.abs(Math.cos(clock*3+c.spin));
+  ctx.scale(Math.max(0.15,s),1);
+  ctx.fillStyle='#FFD23F';
+  ctx.beginPath(); ctx.arc(0,0,c.r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#B24B12'; ctx.lineWidth=2; ctx.stroke();
+  ctx.restore();
+}
+
+function drawSlingshot(){
+  const A = anchorPos();
+  const sx = A.x-cameraX;
+  ctx.save();
+  ctx.translate(sx, A.y);
+  // pole
+  ctx.strokeStyle='#5C3820'; ctx.lineWidth=14; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(0,GROUND_Y-A.y); ctx.lineTo(0,10); ctx.stroke();
+  // prongs
+  const prongL = {x:-24,y:-26}, prongR = {x:24,y:-26};
+  ctx.strokeStyle='#7A4B2E'; ctx.lineWidth=11;
+  ctx.beginPath(); ctx.moveTo(0,4); ctx.lineTo(prongL.x,prongL.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,4); ctx.lineTo(prongR.x,prongR.y); ctx.stroke();
+
+  // the band's pouch follows bandPos, not the gnome — once launched the
+  // gnome flies free while the band snaps back to its resting position
+  const gx = bandPos.x-cameraX-sx, gy = bandPos.y-A.y;
+  const power = state==='aiming' ? Math.hypot(aimVector.x,aimVector.y)/MAX_PULL : 0;
+  const bandColor = state==='aiming' ? lerpColor('#C9A876', '#FF6B4A', power) : '#C9A876';
+  ctx.strokeStyle = bandColor;
+  ctx.lineWidth = 5 + power*3;
+  ctx.beginPath(); ctx.moveTo(prongL.x,prongL.y); ctx.lineTo(gx,gy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(prongR.x,prongR.y); ctx.lineTo(gx,gy); ctx.stroke();
+  ctx.restore();
+}
+
+function drawGnome(){
+  const key = save.selectedGnome;
+  const visual = GNOMES[key].colors;
+  ctx.save();
+  ctx.translate(gnome.x-cameraX, gnome.y);
+  ctx.rotate(gnome.rotation);
+  ctx.scale(gnome.squashX, gnome.squashY);
+
+  // Special visual effects / silhouettes so each gnome is clearly distinct.
+  if (key==='void'){
+    ctx.globalAlpha=0.22;
+    ctx.fillStyle='#111827';
+    ctx.beginPath(); ctx.arc(0,4,29+Math.sin(clock*3)*2,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  } else if (key==='comet'){
+    ctx.strokeStyle='rgba(255,180,60,.8)'; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(-12,10); ctx.lineTo(-35,15); ctx.stroke();
+    ctx.strokeStyle='rgba(255,95,60,.55)'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(-10,15); ctx.lineTo(-44,22); ctx.stroke();
+  }
+
+  // Body
+  ctx.fillStyle=visual.body;
+  ctx.beginPath();
+  if(key==='bruiser') ctx.roundRect(-20,-4,40,34,10);
+  else if(key==='feather') ctx.ellipse(0,10,17,23,0,0,Math.PI*2);
+  else ctx.arc(0,6,18,0,Math.PI*2);
+  ctx.fill();
+
+  // Belt / armor details
+  if(key==='bruiser'){
+    ctx.fillStyle='#2f3448'; ctx.fillRect(-20,12,40,7);
+    ctx.fillStyle='#ffd54a'; ctx.beginPath(); ctx.arc(0,15,4,0,Math.PI*2); ctx.fill();
+  }
+  if(key==='void'){
+    ctx.strokeStyle='#8b5cf6'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(0,7,20,0,Math.PI*2); ctx.stroke();
+  }
+
+  // Beard
+  ctx.fillStyle = key==='bruiser' ? '#d9d9d9' : '#fdfdfd';
+  ctx.beginPath(); ctx.ellipse(0,12,12,10,0,0,Math.PI); ctx.fill();
+
+  // Arms
+  ctx.strokeStyle=visual.body; ctx.lineWidth=7; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-14,2); ctx.lineTo(-22,-4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14,2); ctx.lineTo(22,-4); ctx.stroke();
+
+  // Extra wings for Feather
+  if(key==='feather'){
+    ctx.fillStyle='#f7fbff';
+    ctx.beginPath(); ctx.ellipse(-24,3,13,7,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(24,3,13,7,0.35,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#c9e7ff'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(-29,2); ctx.lineTo(-20,5); ctx.moveTo(-26,-1); ctx.lineTo(-18,3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(29,2); ctx.lineTo(20,5); ctx.moveTo(26,-1); ctx.lineTo(18,3); ctx.stroke();
+  }
+
+  // Hat / helmet
+  if(key==='bruiser'){
+    ctx.fillStyle='#263238';
+    ctx.beginPath(); ctx.roundRect(-18,-24,36,18,7); ctx.fill();
+    ctx.fillStyle='#ef6c00'; ctx.fillRect(-14,-20,28,5);
+    ctx.fillStyle='#cfd8dc'; ctx.beginPath(); ctx.arc(0,-24,7,Math.PI,0); ctx.fill();
+  } else if(key==='feather'){
+    ctx.fillStyle=visual.hat;
+    ctx.beginPath(); ctx.moveTo(-14,-6); ctx.quadraticCurveTo(-2,-18,0,-34); ctx.quadraticCurveTo(9,-20,15,-6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(1,-31); ctx.quadraticCurveTo(10,-25,14,-15); ctx.stroke();
+  } else if(key==='comet'){
+    ctx.fillStyle=visual.hat;
+    ctx.beginPath(); ctx.moveTo(-15,-6); ctx.lineTo(15,-6); ctx.lineTo(0,-38); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#ffe082'; ctx.beginPath(); ctx.arc(0,-38,5.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#ff7043'; ctx.beginPath(); ctx.moveTo(-8,-17); ctx.lineTo(0,-28); ctx.lineTo(8,-17); ctx.closePath(); ctx.fill();
+  } else if(key==='void'){
+    ctx.fillStyle='#111827';
+    ctx.beginPath(); ctx.arc(0,-18,16,Math.PI,0); ctx.lineTo(12,-7); ctx.lineTo(-12,-7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#8b5cf6';
+    ctx.beginPath(); ctx.arc(0,-30,5.5,0,Math.PI*2); ctx.fill();
+  } else {
+    ctx.fillStyle=visual.hat;
+    ctx.beginPath(); ctx.moveTo(-15,-6); ctx.lineTo(15,-6); ctx.lineTo(0,-36); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(0,-36,5.5,0,Math.PI*2); ctx.fill();
+  }
+
+  // Nose + tiny identity accents
+  ctx.fillStyle='#F2B08A';
+  ctx.beginPath(); ctx.arc(0,3,4,0,Math.PI*2); ctx.fill();
+  if(key==='bruiser'){
+    ctx.fillStyle='#ffd54a'; ctx.fillRect(-15,-1,5,3); ctx.fillRect(10,-1,5,3);
+  } else if(key==='void'){
+    ctx.fillStyle='#d8b4fe'; ctx.fillRect(-14,-1,4,2); ctx.fillRect(10,-1,4,2);
+  }
+  ctx.restore();
+}
+function drawTrajectoryPreview(){
+  if (state!=='aiming') return;
+  const norm = Math.hypot(aimVector.x,aimVector.y)||1;
+  const power = Math.hypot(aimVector.x,aimVector.y)/MAX_PULL;
+  if (power<0.05) return;
+  const speed = power*maxLaunchSpeed()*selectedGnomeStats().launch;
+  const vx = (-aimVector.x/norm)*speed, vy=(-aimVector.y/norm)*speed;
+  let x=gnome.x, y=gnome.y, t=0;
+  const g = gravityVal();
+  ctx.fillStyle='#ffffff';
+  for(let i=0;i<16;i++){
+    t += 0.065;
+    const px = x+vx*t, py = y+vy*t+0.5*g*t*t;
+    if (py > GROUND_Y+30) break;
+    ctx.globalAlpha = 0.55 - i*0.03;
+    ctx.beginPath(); ctx.arc(px-cameraX,py,4,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+
+  // Stage 1: normal sky/background.
+  ctx.save();
+  ctx.translate(0,-cameraY);
+  drawBackground();
+  ctx.restore();
+
+  // Stage 2: space is a screen-space background layer.
+  drawSpaceArea();
+
+  // Stage 3: all gameplay objects are drawn afterward, so the gnome can
+  // never be hidden by the space overlay.
+  ctx.save();
+  ctx.translate(0,-cameraY);
+  ctx.save();
+  ctx.translate(shakeX,shakeY);
+
+  drawGround();
+  drawDecorations();
+
+  for(const o of obstacles){
+    if(o.x-cameraX < -140 || o.x-cameraX > W+140) continue;
+    if(o.type==='mushroom') drawMushroom(o);
+    else if(o.type==='mud') drawMudPit(o);
+    else if(o.type==='cloud') drawCloud(o);
+    else if(o.type==='ferris') drawFerris(o);
+    else if(o.type==='ufo') drawUFO(o);
+  }
+
+  for(const c of coins){
+    if(c.x-cameraX < -60 || c.x-cameraX > W+60) continue;
+    drawCoin(c);
+  }
+
+  drawTrajectoryPreview();
+  drawSlingshot();
+  drawGnome();
+  drawParticles();
+  drawFloaties();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+let lastT = performance.now();
+function loop(t){
+  const dt = Math.min((t-lastT)/1000, 0.033);
+  lastT = t;
+  if (!anyPanelOpen()) update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ===================== HUD / SHOP ===================== */
+function updateHUD(skipAnim){
+  document.getElementById('bestVal').textContent = 'Best '+save.best+'m';
+  if (skipAnim){
+    document.getElementById('moneyVal').textContent = save.money.toLocaleString();
+  }
+  document.getElementById('shopMoneyVal').textContent = save.money.toLocaleString();
+  updateFuelHUD();
+}
+function animateNumber(el, from, to, dur){
+  const t0=performance.now();
+  function step(t){
+    const p=Math.min(1,(t-t0)/dur);
+    const val=Math.round(from+(to-from)*easeOutCubic(p));
+    el.textContent = val.toLocaleString();
+    if (p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function gnomeStatLabel(key, value){
+  const pct = Math.round((value-1)*100);
+  if(key==='launch') return 'Launch '+(pct>=0?'+':'')+pct+'%';
+  if(key==='drag') return 'Drag '+(pct<0?'↓'+Math.abs(pct):pct>0?'↑'+pct:'0')+'%';
+  if(key==='bounce') return 'Bounce '+(pct>=0?'+':'')+pct+'%';
+  if(key==='gravity') return 'Gravity '+(pct<=0?'↓'+Math.abs(pct):'↑'+pct)+'%';
+  return 'Boost '+(pct>=0?'+':'')+pct+'%';
+}
+function renderGnomeShop(){
+  const list=document.getElementById('gnomeShopList');
+  if(!list) return;
+  list.innerHTML='';
+  Object.entries(GNOMES).forEach(([key,g])=>{
+    const owned=!!save.ownedGnomes[key];
+    const active=save.selectedGnome===key;
+    const card=document.createElement('div');
+    card.className='gnomeCard'+(active?' active':'');
+    const statHtml=Object.entries(g.stats).map(([k,v])=>`<span class="gstat">${gnomeStatLabel(k,v)}</span>`).join('');
+    let action='', cost='';
+    if(active) action='<button class="btn small" disabled>Equipped</button>';
+    else if(owned) action=`<button class="btn secondary small" data-gnome="${key}">Equip</button>`;
+    else { action=`<button class="btn small" data-buy-gnome="${key}">Unlock</button>`; cost=`<div class="gnomeCost">${freeGnomes?'FREE':'$'+g.price.toLocaleString()}</div>`; }
+    card.innerHTML=`<div class="gnomePreview">${g.icon}</div><div class="gnomeBody"><div class="gnomeName">${g.name}</div><div class="gnomeDesc">${g.desc}</div><div class="gnomeStats">${statHtml}</div></div><div class="gnomeBuy">${action}${cost}</div>`;
+    list.appendChild(card);
+  });
+  list.querySelectorAll('[data-gnome]').forEach(btn=>btn.addEventListener('click',()=>equipGnome(btn.dataset.gnome)));
+  list.querySelectorAll('[data-buy-gnome]').forEach(btn=>btn.addEventListener('click',()=>buyGnome(btn.dataset.buyGnome)));
+}
+function equipGnome(key){
+  if(!GNOMES[key] || !save.ownedGnomes[key]) return;
+  save.selectedGnome=key;
+  sound.click();
+  persistSave();
+  renderGnomeShop();
+}
+function buyGnome(key){
+  const g=GNOMES[key];
+  if(!g || save.ownedGnomes[key]) return;
+  const cost = freeGnomes ? 0 : g.price;
+  if(save.money<cost){ sound.denied(); return; }
+  save.money-=cost;
+  save.ownedGnomes[key]=true;
+  save.selectedGnome=key;
+  sound.buy();
+  persistSave();
+  updateHUD(true);
+  checkAchievements();
+  renderGnomeShop();
+}
+
+function renderShop(){
+  const freeBtn = document.getElementById('freeUpgradesBtn');
+  if (freeBtn) freeBtn.textContent = freeUpgrades ? '🧪 Free Upgrades: ON' : '🧪 Free Upgrades: OFF';
+  const freeGnomeBtn = document.getElementById('freeGnomesBtn');
+  if (freeGnomeBtn) freeGnomeBtn.textContent = freeGnomes ? '🧪 Free Gnomes: ON' : '🧪 Free Gnomes: OFF';
+  updateBuyAllUpgradesButton();
+  updateBuyAllGnomesButton();
+  const list = document.getElementById('upgradeList');
+  list.innerHTML='';
+  Object.keys(UPGRADES).forEach(key=>{
+    const u = UPGRADES[key];
+    const lvl = save.upgrades[key];
+    const maxed = lvl>=MAX_LEVEL;
+    const cost = freeUpgrades ? 0 : upgradeCost(key, lvl);
+    const card = document.createElement('div');
+    card.className='ucard';
+    const dots = Array.from({length:MAX_LEVEL+1}).map((_,i)=>
+      '<span class="udot '+(i<=lvl?'on':'')+'"></span>').join('');
+    card.innerHTML = `
+      <div class="uicon">${u.icon}</div>
+      <div class="ubody">
+        <div class="uname">${u.name}</div>
+        <div class="udesc">${u.desc}</div>
+        <div class="ulevels">${dots}</div>
+      </div>
+      <div class="ubuy">
+        <button class="btn small" data-key="${key}" ${maxed?'disabled':''}>${maxed?'MAX':'Upgrade'}</button>
+        ${maxed?'':'<div class="ucost">'+(freeUpgrades?'FREE':'$'+cost)+'</div>'}
+      </div>`;
+    list.appendChild(card);
+  });
+  list.querySelectorAll('button[data-key]').forEach(btn=>{
+    btn.addEventListener('click', ()=>buyUpgrade(btn.getAttribute('data-key')));
+  });
+  renderGnomeShop();
+}
+function buyUpgrade(key){
+  const lvl = save.upgrades[key];
+  if (lvl>=MAX_LEVEL) return;
+  const cost = freeUpgrades ? 0 : upgradeCost(key,lvl);
+  if (save.money < cost){ sound.denied(); return; }
+  save.money -= cost;
+  save.upgrades[key] = lvl+1;
+  sound.buy();
+  checkAchievements();
+  persistSave();
+  renderShop();
+  updateHUD(true);
+}
+
+document.getElementById('freeUpgradesBtn').addEventListener('click', ()=>{
+  freeUpgrades = !freeUpgrades;
+  sound.click();
+  renderShop();
+});
+
+document.getElementById('freeGnomesBtn').addEventListener('click', ()=>{
+  freeGnomes = !freeGnomes;
+  sound.click();
+  renderShop();
+});
+
+function updateBuyAllUpgradesButton(){
+  const btn = document.getElementById('buyAllUpgradesBtn');
+  if(!btn) return;
+  btn.style.display = freeUpgrades ? 'inline-block' : 'none';
+  btn.textContent = '✅ Buy All Upgrades';
+}
+
+document.getElementById('buyAllUpgradesBtn').addEventListener('click', ()=>{
+  if(!freeUpgrades) return;
+  Object.keys(UPGRADES).forEach(key=>{ save.upgrades[key]=MAX_LEVEL; });
+  sound.buy();
+  checkAchievements();
+  persistSave();
+  renderShop();
+  updateHUD(true);
+});
+
+function updateBuyAllGnomesButton(){
+  const btn = document.getElementById('buyAllGnomesBtn');
+  if(!btn) return;
+  btn.style.display = freeGnomes ? 'inline-block' : 'none';
+  btn.textContent = '✅ Buy All Gnomes';
+}
+
+document.getElementById('buyAllGnomesBtn').addEventListener('click', ()=>{
+  if(!freeGnomes) return;
+  let newlyOwned = 0;
+  Object.keys(GNOMES).forEach(key=>{
+    if(!save.ownedGnomes[key]){
+      save.ownedGnomes[key] = true;
+      newlyOwned++;
+    }
+  });
+  save.selectedGnome = 'classic';
+  if(newlyOwned) sound.buy(); else sound.click();
+  checkAchievements();
+  persistSave();
+  renderShop();
+  updateHUD(true);
+});
+function startEmergencyBoost(e){
+  if(e) e.preventDefault();
+  if(state!=='flying' || fuel<=0.1) return;
+  ensureAudio();
+  if(!emergencyBoosting){
+    save.stats.boostActivations++;
+    checkAchievements();
+  }
+  emergencyBoosting=true;
+  sound.boost();
+}
+function stopEmergencyBoost(e){
+  if(e) e.preventDefault();
+  emergencyBoosting=false;
+}
+const boostBtn=document.getElementById('boostBtn');
+boostBtn.addEventListener('pointerdown', startEmergencyBoost);
+boostBtn.addEventListener('pointerup', stopEmergencyBoost);
+boostBtn.addEventListener('pointercancel', stopEmergencyBoost);
+boostBtn.addEventListener('pointerleave', stopEmergencyBoost);
+boostBtn.addEventListener('click', e=>e.preventDefault());
+
+document.getElementById('achievementBtn').addEventListener('click', ()=>{
+  sound.click();
+  document.getElementById('resultOverlay').classList.add('hidden');
+  document.getElementById('shopOverlay').classList.add('hidden');
+  renderAchievements();
+  document.getElementById('achievementOverlay').classList.remove('hidden');
+});
+document.getElementById('closeAchievementsBtn').addEventListener('click', ()=>{
+  sound.click();
+  document.getElementById('achievementOverlay').classList.add('hidden');
+});
+
+document.getElementById('shopBtn').addEventListener('click', ()=>{
+  sound.click();
+  document.getElementById('achievementOverlay').classList.add('hidden');
+  document.getElementById('resultOverlay').classList.add('hidden');
+  renderShop();
+  document.getElementById('shopOverlay').classList.remove('hidden');
+});
+document.getElementById('toShopBtn').addEventListener('click', ()=>{
+  sound.click();
+  document.getElementById('resultOverlay').classList.add('hidden');
+  renderShop();
+  document.getElementById('shopOverlay').classList.remove('hidden');
+});
+document.getElementById('closeShopBtn').addEventListener('click', ()=>{
+  sound.click();
+  document.getElementById('shopOverlay').classList.add('hidden');
+  document.getElementById('confirmRow').classList.remove('show');
+  if (state==='landed'){
+    resetForNewLaunch();
+  }
+});
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  document.getElementById('confirmRow').classList.add('show');
+});
+document.getElementById('cancelResetBtn').addEventListener('click', ()=>{
+  document.getElementById('confirmRow').classList.remove('show');
+});
+document.getElementById('confirmResetBtn').addEventListener('click', ()=>{
+  save = { money:0, best:0, muted:muted, selectedGnome:'classic', ownedGnomes:{classic:true}, upgrades:{power:0,bounce:0,aero:0,luck:0,ferris:0,fuel:0,engine:0}, achievements:makeAchievementState(), stats:{launches:0,bestDistance:0,bestAltitude:0,totalBounces:0,totalCoins:0,ferrisHits:0,mudHits:0,boostActivations:0,outerSpace:false} };
+  persistSave();
+  renderShop();
+  updateHUD(true);
+  document.getElementById('freeUpgradesBtn').textContent = freeUpgrades ? '🧪 Free Upgrades: ON' : '🧪 Free Upgrades: OFF';
+  document.getElementById('confirmRow').classList.remove('show');
+});
+
+/* ===================== INIT ===================== */
+fuel=maxFuel();
+gnome.x = ANCHOR.x; gnome.y = restY();
+bandPos.x = ANCHOR.x; bandPos.y = restY();
+updateAltitudeHUD();
+loadSave().then(()=>{ requestAnimationFrame(loop); });
+
+})();
+</script>
+</body>
+</html>
